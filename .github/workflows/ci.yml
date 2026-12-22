@@ -58,6 +58,11 @@ jobs:
         with: { node-version: "24" }
       - name: Verify Docker is available
         run: docker info
+      - name: Use the pinned Maven version
+        run: |
+          node scripts/security-install.mjs maven
+          .tools/security/maven/apache-maven-3.9.11/bin/mvn --version
+          echo "$PWD/.tools/security/maven/apache-maven-3.9.11/bin" >> "$GITHUB_PATH"
       - name: PostgreSQL, RabbitMQ, Toxiproxy and producer/consumer contracts
         run: mvn -B -Pcontracts,postgres-it clean verify
       - name: Validate dependency alert timers and recovery

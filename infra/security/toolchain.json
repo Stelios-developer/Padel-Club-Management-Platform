@@ -58,5 +58,22 @@
         "sha256": "6e7241b51e6817ea6a047693d8e6fed13b31819c9a0dd6c5a726e1592d22f6e9"
       }
     }
+  },
+  "maven": {
+    "version": "3.9.11",
+    "repository": "apache/maven",
+    "executable": "apache-maven-3.9.11/bin/mvn",
+    "assets": {
+      "linux-x64": {
+        "name": "apache-maven-3.9.11-bin.zip",
+        "url": "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.9.11/apache-maven-3.9.11-bin.zip",
+        "sha512": "03e2d65d4483a3396980629f260e25cac0d8b6f7f2791e4dc20bc83f9514db8d0f05b0479e699a5f34679250c49c8e52e961262ded468a20de0be254d8207076"
+      },
+      "win32-x64": {
+        "name": "apache-maven-3.9.11-bin.zip",
+        "url": "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.9.11/apache-maven-3.9.11-bin.zip",
+        "sha512": "03e2d65d4483a3396980629f260e25cac0d8b6f7f2791e4dc20bc83f9514db8d0f05b0479e699a5f34679250c49c8e52e961262ded468a20de0be254d8207076"
+      }
+    }
   }
 }
