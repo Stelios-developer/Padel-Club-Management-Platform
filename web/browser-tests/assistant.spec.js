@@ -5,13 +5,13 @@ async function fixture(page, kind = "ANSWER") {
   await page.route(/\/auth\.js(?:\?.*)?$/, (route) =>
     route.fulfill({
       contentType: "text/javascript",
-      body: `import {demoUser} from '/demo.js';export const configureAuth=async()=>{};export const callback=async()=>({...demoUser,realm_access:{roles:['MEMBER']}});export const login=async()=>{};export const logout=()=>location.reload();`,
+      body: `import {demoUser} from '/demo/demo.js';export const configureAuth=async()=>{};export const callback=async()=>({...demoUser,realm_access:{roles:['MEMBER']}});export const login=async()=>{};export const logout=()=>location.reload();`,
     }),
   );
   await page.route(/\/api\.js(?:\?.*)?$/, (route) =>
     route.fulfill({
       contentType: "text/javascript",
-      body: `import {demoRequest} from '/demo.js';export const configureApi=()=>{};
+      body: `import {demoRequest} from '/demo/demo.js';export const configureApi=()=>{};
       window.assistantMutations=[];
       window.assistantRequests=0;
       export async function request(path, options={}) {

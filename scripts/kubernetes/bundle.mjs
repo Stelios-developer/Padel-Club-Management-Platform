@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { randomBytes, createHash } from "node:crypto";
 import { isIPv4 } from "node:net";
 import assert from "node:assert/strict";
-import { protectDirectory } from "../operations/backup.mjs";
+import { protectDirectory } from "../backup/databases.mjs";
 import {
   applicationServices,
   clusterName,

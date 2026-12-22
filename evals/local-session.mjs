@@ -4,7 +4,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { today, addDays } from "../web/utils.js";
+import { today, addDays } from "../web/src/shared/utils.js";
 import { protectResponse } from "./protect-response.mjs";
 const exec = promisify(execFile);
 const uuid = (value) => {
@@ -387,7 +387,7 @@ export class LocalSession {
     const rows = await this.docker([
       "compose",
       "-f",
-      "compose.ai-local.yml",
+      "infra/ai/compose.ai-local.yml",
       "exec",
       "-T",
       "vector-db",

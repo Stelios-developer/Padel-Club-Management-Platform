@@ -1,7 +1,7 @@
 package club.padel.member;
 
-import club.padel.common.*;
-import club.padel.common.Models.PlayerView;
+import club.padel.common.clients.Models.PlayerView;
+import club.padel.common.errors.ApiException;
 import java.util.*;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.web.bind.annotation.*;

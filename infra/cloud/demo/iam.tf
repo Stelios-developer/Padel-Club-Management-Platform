@@ -35,9 +35,9 @@ resource "aws_ssm_document" "deploy" {
       "set -eu",
       "test -n \"$SSM_revision\" && test -n \"$SSM_manifestDigest\"",
       "test -f /etc/padel-cloud/host.json",
-      "test -f /opt/padel/scripts/cloud-host-release.mjs",
+      "test -f /opt/padel/scripts/cloud/cloud-host-release.mjs",
       "cd /opt/padel",
-      "flock -n /run/padel-deploy.lock node scripts/cloud-host-release.mjs --revision \"$SSM_revision\" --manifest-sha256 \"$SSM_manifestDigest\""
+      "flock -n /run/padel-deploy.lock node scripts/cloud/cloud-host-release.mjs --revision \"$SSM_revision\" --manifest-sha256 \"$SSM_manifestDigest\""
     ] } }]
   })
 }

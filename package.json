@@ -7,12 +7,12 @@
     "node": ">=24"
   },
   "scripts": {
-    "check": "node scripts/repository.mjs check",
-    "test": "node scripts/repository.mjs test",
-    "format": "node scripts/repository.mjs format",
-    "format:check": "node scripts/repository.mjs format:check",
-    "sync:k8s": "node scripts/sync-k8s-config.mjs",
-    "sync:k8s:check": "node scripts/sync-k8s-config.mjs --check",
+    "check": "node scripts/quality/repository.mjs check",
+    "test": "node scripts/quality/repository.mjs test",
+    "format": "node scripts/quality/repository.mjs format",
+    "format:check": "node scripts/quality/repository.mjs format:check",
+    "sync:k8s": "node scripts/kubernetes/sync-k8s-config.mjs",
+    "sync:k8s:check": "node scripts/kubernetes/sync-k8s-config.mjs --check",
     "test:web": "npm --prefix web test",
     "test:browser": "npm --prefix web run test:browser",
     "test:evals": "npm --prefix evals test",

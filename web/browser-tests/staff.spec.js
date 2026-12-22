@@ -7,13 +7,13 @@ for (const role of ["ADMIN", "MEMBER"]) {
     await page.route(/\/auth\.js(?:\?.*)?$/, (route) =>
       route.fulfill({
         contentType: "text/javascript",
-        body: `import {demoUser} from '/demo.js'; export const configureAuth=async()=>{}; export const callback=async()=>({...demoUser,realm_access:{roles:[${JSON.stringify(role)}]}}); export const login=async()=>{}; export const logout=()=>location.reload();`,
+        body: `import {demoUser} from '/demo/demo.js'; export const configureAuth=async()=>{}; export const callback=async()=>({...demoUser,realm_access:{roles:[${JSON.stringify(role)}]}}); export const login=async()=>{}; export const logout=()=>location.reload();`,
       }),
     );
     await page.route(/\/api\.js(?:\?.*)?$/, (route) =>
       route.fulfill({
         contentType: "text/javascript",
-        body: `import {demoRequest,demoRole} from '/demo.js'; demoRole(${role === "ADMIN"}); let created=false; window.personalRequests=[]; window.bookingRequests=0; export const configureApi=()=>{}; export async function request(path,options={}) {
+        body: `import {demoRequest,demoRole} from '/demo/demo.js'; demoRole(${role === "ADMIN"}); let created=false; window.personalRequests=[]; window.bookingRequests=0; export const configureApi=()=>{}; export async function request(path,options={}) {
       if(path==='/api/members/me' && options.method==='PUT') created=true;
       if(path==='/api/members/me' && !created) throw Object.assign(new Error('Δεν υπάρχει προφίλ μέλους.'),{status:404});
       if(path==='/api/bookings') window.bookingRequests++;

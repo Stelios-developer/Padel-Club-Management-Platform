@@ -11,4 +11,4 @@
 - Η πραγματική διαθεσιμότητα και η τρέχουσα τιμή ελέγχονται από το API κατά την αναζήτηση και την επιβεβαίωση.
 - Κείμενο συνομιλίας ή πρόταση βοηθού δεν αποτελεί επιβεβαιωμένη κράτηση.
 
-Πηγές: README.md, docs/PADEL-PLAY.md, BookingService, BookingRules.
+Πηγές: README.md, docs/club/PADEL-PLAY.md, BookingService, BookingRules.

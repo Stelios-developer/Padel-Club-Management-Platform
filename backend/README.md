@@ -23,7 +23,7 @@ Keep the standard Maven source tree with its owner:
 ```text
 <service>/
   pom.xml
-  src/main/java/          application and domain code
+  src/main/java/          application and domain code, one package per feature
   src/main/resources/    service configuration and Flyway migrations
   src/test/              unit and security tests
   src/it/                optional real-dependency integration tests
@@ -40,4 +40,4 @@ mvn -B -Pcontracts,postgres-it clean verify
 
 The `:artifact-id` selector works independently of the source folder depth. Child POMs explicitly resolve `../../pom.xml`. Docker builds retain the repository root context; service/container IDs and published artifact coordinates are unchanged.
 
-[Architecture and invariants](../docs/ARCHITECTURE.md) · [Code map](../docs/CODE-MAP.md) · [Backend test tiers](../docs/BACKEND-QUALITY.md) · [Contributing](../CONTRIBUTING.md)
+[Architecture and invariants](../docs/architecture/ARCHITECTURE.md) · [Code map](../docs/architecture/CODE-MAP.md) · [Backend test tiers](../docs/backend/BACKEND-QUALITY.md) · [Contributing](../.github/CONTRIBUTING.md)

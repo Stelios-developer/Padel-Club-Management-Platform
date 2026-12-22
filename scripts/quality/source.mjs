@@ -15,12 +15,7 @@ const javaOwners = {
 };
 
 export function runtimeBrowserModule(file) {
-  return (
-    file.startsWith("web/") &&
-    file.endsWith(".js") &&
-    !/^web\/(?:tests|browser-tests|tools)\//.test(file) &&
-    file !== "web/playwright.config.js"
-  );
+  return file.startsWith("web/src/") && file.endsWith(".js");
 }
 
 export function sourceImports(source) {
@@ -70,9 +65,13 @@ export function browserCycles(sources) {
 
 export function sourceProblems(file, source, published) {
   const problems = [];
-  if (file.startsWith("web/ui/") && !file.endsWith(".js"))
+  if (
+    file.startsWith("web/src/") &&
+    !/\.(?:js|css)$/.test(file) &&
+    !/^web\/src\/(?:index\.html|app-config\.json|assets\/[^/]+)$/.test(file)
+  )
     problems.push(
-      `${file}: UI directory is reserved for runtime JavaScript modules`,
+      `${file}: web source is reserved for runtime JavaScript modules and styles`,
     );
   if (file.endsWith(".md")) {
     // Ignore fenced examples; their sample Markdown is not a documentation link.
@@ -114,8 +113,7 @@ export function sourceProblems(file, source, published) {
       if (
         runtimeBrowserModule(file) &&
         relative &&
-        (!relative.startsWith("web/") ||
-          /^web\/(?:tests|browser-tests|tools|node_modules)\//.test(relative))
+        !relative.startsWith("web/src/")
       )
         problems.push(`${file}: browser code imports tooling ${target}`);
     }

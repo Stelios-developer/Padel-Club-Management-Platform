@@ -62,7 +62,7 @@
             <extensions>true</extensions>
             <configuration>
               <testFramework>JUNIT5</testFramework>
-              <baseClassForTests>club.padel.booking.BookingContractBase</baseClassForTests>
+              <baseClassForTests>club.padel.booking.bookings.BookingContractBase</baseClassForTests>
               <failOnNoContracts>true</failOnNoContracts>
             </configuration>
           </plugin>

@@ -22,6 +22,6 @@ npm run test:evals
 npm --prefix evals run test:harness
 ```
 
-Real evaluations also require the ready local application, model and knowledge index. Run them serially with other suites that write domain fixtures. See the [evaluation protocol](../docs/AI-EVALUATION.md) for commands, gates, cleanup and output selection, and the [AI setup](../docs/AI-ASSISTANT.md) for prerequisites.
+Real evaluations also require the ready local application, model and knowledge index. Run them serially with other suites that write domain fixtures. See the [evaluation protocol](../docs/assistant/AI-EVALUATION.md) for commands, gates, cleanup and output selection, and the [AI setup](../docs/assistant/AI-ASSISTANT.md) for prerequisites.
 
 Do not regenerate the frozen inputs to improve a score. Cases inspected during tuning are regression evidence, including the package's historically named `eval:holdout` command. Fresh independent questions and human assessment remain separate from passing these regressions. Historical results under [docs/ai-evals](../docs/ai-evals/) retain their timestamps and scope; transient output stays ignored.

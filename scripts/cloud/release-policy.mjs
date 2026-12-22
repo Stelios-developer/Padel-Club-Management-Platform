@@ -1,4 +1,4 @@
-import { verificationCommands } from "../verify-release.mjs";
+import { verificationCommands } from "../release/verify-release.mjs";
 export const releaseServices = [
   "config-server",
   "discovery-server",

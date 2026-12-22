@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { today, addDays, athensInstant, time } from "../../web/utils.js";
+import {
+  today,
+  addDays,
+  athensInstant,
+  time,
+} from "../../web/src/shared/utils.js";
 import { assertConcurrentExclusion } from "./sql-conflicts.mjs";
 export async function verifyPadel({
   test,

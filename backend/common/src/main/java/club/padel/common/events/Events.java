@@ -1,6 +1,6 @@
 package club.padel.common.events;
 
-import club.padel.common.Models.*;
+import club.padel.common.clients.Models.*;
 import java.time.Clock;
 import java.util.UUID;
 import org.springframework.stereotype.Service;

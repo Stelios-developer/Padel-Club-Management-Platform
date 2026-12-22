@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { applicationServices } from "./policy.mjs";
 import { validateRelease } from "../cloud/release-policy.mjs";
-import { verifyAttestations } from "../verify-release.mjs";
+import { verifyAttestations } from "../release/verify-release.mjs";
 
 const manifest = JSON.parse(
   await readFile(

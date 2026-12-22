@@ -2,7 +2,9 @@ package club.padel.contracts;
 
 import static org.assertj.core.api.Assertions.*;
 
-import club.padel.common.*;
+import club.padel.common.clients.BookingClient;
+import club.padel.common.clients.MemberClient;
+import club.padel.common.clients.SubscriptionClient;
 import feign.*;
 import java.time.*;
 import java.util.UUID;

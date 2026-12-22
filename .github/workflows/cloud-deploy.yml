@@ -45,7 +45,7 @@ jobs:
           mkdir -p .runtime/cloud/release
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RELEASE_RUN_ID" > .runtime/cloud/release-run.json
           gh run download "$RELEASE_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'release-*' --dir .runtime/cloud/release
-          node scripts/cloud-release.mjs --artifacts .runtime/cloud/release --run-metadata .runtime/cloud/release-run.json --repo "$GITHUB_REPOSITORY" --revision "$SOURCE_COMMIT" --output .runtime/cloud/manifest.json > .runtime/cloud/manifest-summary.json
+          node scripts/cloud/cloud-release.mjs --artifacts .runtime/cloud/release --run-metadata .runtime/cloud/release-run.json --repo "$GITHUB_REPOSITORY" --revision "$SOURCE_COMMIT" --output .runtime/cloud/manifest.json > .runtime/cloud/manifest-summary.json
       - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
