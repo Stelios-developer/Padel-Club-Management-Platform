@@ -47,4 +47,45 @@ class SearchTimeTest {
           .as(question)
           .isInstanceOf(SearchInputException.class);
   }
+
+  @Test
+  void partsOfTheDayNeverBecomeAMorningSearch() {
+    for (String question :
+        new String[] {
+          "αυριο το απογευμα",
+          "αυριο βραδυ",
+          "αυριο το μεσημερι",
+          "tomorrow evening",
+          "friday night",
+          "αυριο το βραδυ στις 8:30",
+          "tomorrow evening at 8:30"
+        })
+      assertThatThrownBy(() -> SearchTime.parse(question))
+          .as(question)
+          .isInstanceOf(SearchInputException.class);
+    assertThat(SearchTime.parse("αυριο το βραδυ στις 20:30")).isEqualTo("20:30");
+    assertThat(SearchTime.parse("αυριο απογευμα, εξι το απογευμα")).isEqualTo("18:00");
+    assertThat(SearchTime.parse("αυριο το μεσημερι στις 11:30")).isEqualTo("11:30");
+    assertThat(SearchTime.parse("αυριο το πρωι")).isEqualTo("08:00");
+    assertThat(SearchTime.parse("good evening, a court tomorrow")).isEqualTo("08:00");
+  }
+
+  @Test
+  void dottedClocksAndHalfReadRangesRequireClarification() {
+    for (String question :
+        new String[] {
+          "παρασκευη 18.00", "friday 6-8 pm", "friday 6 to 8 pm", "παρασκευη 6 με 8 μμ"
+        })
+      assertThatThrownBy(() -> SearchTime.parse(question))
+          .as(question)
+          .isInstanceOf(SearchInputException.class);
+    assertThat(SearchTime.parse("αυριο για 1.50 ωρες")).isEqualTo("08:00");
+  }
+
+  @Test
+  void writtenDatesCannotMasqueradeAsAClock() {
+    assertThat(SearchTime.parse("στις 20 οκτωβριου")).isEqualTo("08:00");
+    assertThat(SearchTime.parse("στις 20 οκτωβριου στις 18:00")).isEqualTo("18:00");
+    assertThat(SearchTime.parse("tuesday, october 20 at 6 pm")).isEqualTo("18:00");
+  }
 }

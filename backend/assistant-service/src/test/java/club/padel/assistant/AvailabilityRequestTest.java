@@ -89,4 +89,26 @@ class AvailabilityRequestTest {
         .isInstanceOf(SearchInputException.class)
         .hasMessage("TIME");
   }
+
+  @Test
+  void latestTimesAreNeverSearchedAsAStartingTime() {
+    for (String q :
+        new String[] {
+          "Αύριο μέχρι τις 18:00",
+          "Αύριο μέχρι 18:00",
+          "Αύριο ως τις 6 μμ",
+          "Αύριο το αργότερο 18:00",
+          "Αύριο νωρίτερα από τις 18:00",
+          "Tomorrow by 6 pm",
+          "Tomorrow till 18:00",
+          "Tomorrow at 18:00 at the latest"
+        })
+      assertThatThrownBy(() -> AvailabilityRequest.parse(q, date))
+          .as(q)
+          .isInstanceOf(SearchInputException.class)
+          .hasMessage("TIME");
+    assertThat(AvailabilityRequest.parse("Αύριο μέχρι 3 άτομα", date).players()).isEqualTo(3);
+    assertThat(AvailabilityRequest.parse("Αύριο ως 60 λεπτά", date).durationMinutes())
+        .isEqualTo(60);
+  }
 }
