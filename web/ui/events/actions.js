@@ -152,8 +152,11 @@ export function bindActionEvents({
           "/api/padel/games/" + id + "/players/" + button.dataset.player,
           { method: "DELETE" },
         );
+        // A player who leaves a private game may no longer read it.
+        const losesAccess = button.dataset.losesAccess === "true";
+        if (losesAccess) close();
         await load();
-        await gameDialog(id);
+        if (!losesAccess) await gameDialog(id);
         toast("Η συμμετοχή ακυρώθηκε.");
       } else if (action === "wait-slot") {
         const c = state.courts.find((c) => c.id === id);
