@@ -34,7 +34,7 @@ The workflows are [`ci.yml`](../../.github/workflows/ci.yml), [`security.yml`](.
 | Evaluator basic-ftp  | 5.3.1             | 6.2.1 override                                                |
 | Web runtime          | Nginx 1.28 Alpine | Nginx 1.30 Alpine, pinned base digest and OS security updates |
 
-Boot **4.0.8** and Cloud **2025.1.3** remain aligned. Temporary BOM overrides are in the root POM; remove them once a supported Boot BOM supplies the fixes. Official Maven Central's `repo1.maven.org` endpoint avoids the rate limiting encountered at the alternate Central endpoint. A compiler/build-plugin dependency inventory is distinct from the dependencies shipped inside the application JAR.
+Boot **4.2.1** and Cloud **2026.0.1** are aligned. The Boot BOM now supplies these fixes or later versions, so the temporary overrides were removed from the root POM. Official Maven Central's `repo1.maven.org` endpoint avoids the rate limiting encountered at the alternate Central endpoint. A compiler/build-plugin dependency inventory is distinct from the dependencies shipped inside the application JAR.
 
 CI keeps Maven Central traffic low because the shared runner addresses are rate limited. The `verify` job alone saves the shared Maven cache; the security scans only read it, and `.github/actions/maven-image-cache` copies it into the BuildKit cache mount of the root Dockerfile. `backend-quality` has its own cache and also keeps the Maven archive, whose SHA-512 is checked on every use. Published release images do not use these caches.
 

@@ -95,12 +95,12 @@ The Maven reactor owns nine Java runtime services, shared contracts and a consum
 
 | Area                      | Technologies                                                               | Purpose                                                                                    |
 | ------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Backend                   | **Java 21 · Spring Boot 4.0.8 · Maven**                                    | Typed APIs, validation and transactional business rules                                    |
-| Coordination              | **Spring Cloud 2025.1.3 · Gateway · Config · Eureka · OpenFeign**          | Routing, canonical configuration, discovery and domain calls                               |
+| Backend                   | **Java 21 · Spring Boot 4.2.1 · Maven**                                    | Typed APIs, validation and transactional business rules                                    |
+| Coordination              | **Spring Cloud 2026.0.1 · Gateway · Config · Eureka · OpenFeign**          | Routing, canonical configuration, discovery and domain calls                               |
 | Data integrity            | **PostgreSQL 17 · Flyway · Spring Data JPA**                               | Service-owned data, migrations, exclusion constraints and idempotency                      |
 | Messaging                 | **RabbitMQ · transactional outbox**                                        | Publisher confirms, deduplication and notification delivery retries                        |
 | Identity                  | **Keycloak · OAuth2/OIDC · PKCE · JWT**                                    | Browser sign-in, roles and resource ownership                                              |
-| Local AI                  | **Spring AI 2.0.1 · Ollama · pgvector · promptfoo**                        | Approved-policy retrieval, availability tools and regression evaluation                    |
+| Local AI                  | **Spring AI 2.1.1 · Ollama · pgvector · promptfoo**                        | Approved-policy retrieval, availability tools and regression evaluation                    |
 | Resilience                | **Resilience4j · Toxiproxy**                                               | Bounded concurrency, circuit behavior and real fault/recovery tests                        |
 | Observability             | **OpenTelemetry · Prometheus · Grafana · Loki · Tempo**                    | Instrumentation, metrics, dashboards, logs and traces                                      |
 | Verification              | **JUnit · Testcontainers · Spring Cloud Contract · Playwright · axe-core** | Business/security rules, real dependencies, API contracts and browser/accessibility checks |

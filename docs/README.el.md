@@ -117,7 +117,7 @@ flowchart LR
     Eureka -. discovery .-> Booking
 ```
 
-Java 21, Spring Boot **4.0.8**, Spring Cloud **2025.1.3**, Maven, PostgreSQL, Flyway, RabbitMQ, Keycloak, Docker, Kubernetes, GitHub Actions, Prometheus, Grafana, Loki, Tempo και OpenTelemetry.
+Java 21, Spring Boot **4.2.1**, Spring Cloud **2026.0.1**, Maven, PostgreSQL, Flyway, RabbitMQ, Keycloak, Docker, Kubernetes, GitHub Actions, Prometheus, Grafana, Loki, Tempo και OpenTelemetry.
 
 Η ποιότητα του backend ενισχύθηκε με **Testcontainers 2.0.5 και Spring Cloud Contract 5.0.3**: 17 δοκιμές πραγματικής PostgreSQL/RabbitMQ και 18 producer/consumer contract tests, μαζί με το νέο CI job. [Εκτέλεση και αποτελέσματα](backend/BACKEND-QUALITY.md). Προστέθηκε προαιρετικός [βοηθός λέσχης με Spring AI 2.0.1, Ollama και pgvector](assistant/AI-ASSISTANT.md): τεκμηριωμένοι κανόνες με παραπομπές, πραγματικές διαθέσιμες ώρες/τιμές μέσω GET tools και άνοιγμα της φόρμας για ανθρώπινη επιβεβαίωση. Λειτουργεί τοπικά χωρίς cloud API key και έχει ξεχωριστά reports πραγματικού μοντέλου και browser δοκιμών.
 
