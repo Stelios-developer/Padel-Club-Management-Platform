@@ -2,6 +2,7 @@ import { readFile, writeFile, mkdir, chmod } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
+import { download } from "./security/download.mjs";
 
 // No remote install script or nested setup action. Review version/checksum changes together.
 const manifest = JSON.parse(
@@ -31,10 +32,7 @@ for (const name of process.argv.slice(2).length
     const url =
       asset.url ||
       `https://github.com/${tool.repository}/releases/download/v${tool.version}/${asset.name}`;
-    const response = await fetch(url, { signal: AbortSignal.timeout(180_000) });
-    if (!response.ok)
-      throw new Error(`Download failed: HTTP ${response.status}`);
-    bytes = Buffer.from(await response.arrayBuffer());
+    bytes = await download(url);
     if (!verified(bytes)) throw new Error("Tool checksum mismatch");
     await writeFile(archive, bytes);
   }
