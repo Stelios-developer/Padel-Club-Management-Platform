@@ -18,7 +18,7 @@ CloudWatch deployment logs and VPC flow logs are encrypted and retained for 30 d
 
 ## Local verification
 
-Terraform **1.16.5** and AWS provider **6.67.0** are pinned; provider lockfiles are committed. The Terraform installer uses the publisher's pinned archive SHA-256, not a remote shell installer. Checksums establish consistency with publisher metadata, not independent scanner/compiler authenticity. Code lives under [`infra/cloud/`](../../infra/cloud).
+Terraform **1.16.5** and AWS provider **6.75.0** are pinned; provider lockfiles are committed. The Terraform installer uses the publisher's pinned archive SHA-256, not a remote shell installer. Checksums establish consistency with publisher metadata, not independent scanner/compiler authenticity. Code lives under [`infra/cloud/`](../../infra/cloud).
 
 ```powershell
 node scripts/security/security-install.mjs terraform trivy
