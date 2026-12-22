@@ -8,6 +8,19 @@
     <relativePath>../../pom.xml</relativePath>
   </parent>
   <artifactId>discovery-server</artifactId>
+  <properties>
+    <!-- Reviewed security fix. Remove when Eureka brings in this version. -->
+    <guava.version>33.7.2-jre</guava.version>
+  </properties>
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>com.google.guava</groupId>
+        <artifactId>guava</artifactId>
+        <version>${guava.version}</version>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
   <dependencies>
     <dependency>
       <groupId>org.springframework.cloud</groupId>

@@ -17,16 +17,17 @@ for (const name of process.argv.slice(2).length
   const directory = resolve(".tools/security", name);
   await mkdir(directory, { recursive: true });
   const archive = resolve(directory, asset.name);
+  // Apache publishes SHA-512 only; the other publishers use SHA-256.
+  const algorithm = asset.sha512 ? "sha512" : "sha256";
+  const verified = (data) =>
+    createHash(algorithm).update(data).digest("hex") === asset[algorithm];
   let bytes;
   try {
     bytes = await readFile(archive);
   } catch {
     /* Download on first use. */
   }
-  if (
-    !bytes ||
-    createHash("sha256").update(bytes).digest("hex") !== asset.sha256
-  ) {
+  if (!bytes || !verified(bytes)) {
     const url =
       asset.url ||
       `https://github.com/${tool.repository}/releases/download/v${tool.version}/${asset.name}`;
@@ -34,8 +35,7 @@ for (const name of process.argv.slice(2).length
     if (!response.ok)
       throw new Error(`Download failed: HTTP ${response.status}`);
     bytes = Buffer.from(await response.arrayBuffer());
-    if (createHash("sha256").update(bytes).digest("hex") !== asset.sha256)
-      throw new Error("Tool checksum mismatch");
+    if (!verified(bytes)) throw new Error("Tool checksum mismatch");
     await writeFile(archive, bytes);
   }
   // GNU tar on Linux cannot extract ZIP; Windows' bundled BSD tar can.
@@ -53,8 +53,10 @@ for (const name of process.argv.slice(2).length
   if (result.status !== 0) throw new Error(`Extraction failed: ${name}`);
   const executable = resolve(
     directory,
-    `${name}${process.platform === "win32" ? ".exe" : ""}`,
+    tool.executable || `${name}${process.platform === "win32" ? ".exe" : ""}`,
   );
   if (process.platform !== "win32") await chmod(executable, 0o755);
-  console.log(`${name} ${tool.version}: publisher archive SHA-256 verified`);
+  console.log(
+    `${name} ${tool.version}: publisher archive ${algorithm.toUpperCase().replace("SHA", "SHA-")} verified`,
+  );
 }
