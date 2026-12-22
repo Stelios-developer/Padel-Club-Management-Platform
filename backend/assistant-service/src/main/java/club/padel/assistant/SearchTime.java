@@ -54,14 +54,37 @@ final class SearchTime {
               + ")(?!\\p{L})");
   private static final Pattern HINT =
       Pattern.compile("(?<!\\p{L})(?:at|after|στις|μετα τις)\\s+([\\p{L}\\d])");
+  private static final Pattern RANGE =
+      Pattern.compile(
+          "(?<![\\p{L}\\d:.])\\d{1,2}\\s*(?:-|–|to|or|η|με|και)\\s*(?:\\d{1,2}|"
+              + String.join("|", HOURS.keySet())
+              + ")(?:\\s*:\\s*\\d{2})?\\s*"
+              + PERIOD
+              + "(?!\\p{L})");
+  private static final Pattern DOTTED =
+      Pattern.compile("(?<![\\d.,/])\\d{1,2}\\.\\d{2}(?![\\d./]|\\s*(?:hours?|hrs?|ωρ))");
+  // "Up to 4 players" is a quantity; "up to 18:00" is an unsupported latest time.
+  private static final Pattern LATEST =
+      Pattern.compile(
+          "(?<!\\p{L})(?:till?|latest|earlier than|αργοτερο|νωριτερα απο|(?:μεχρι|ως)\\s+(?:και\\s+)?(?:τις|τη|την|το)"
+              + "|(?:by|μεχρι|ως)\\s+(?:\\d{1,2}|"
+              + String.join("|", HOURS.keySet())
+              + ")(?![\\p{L}\\d]|\\s*(?:hour|min|player|people|person|ωρ|λεπτ|παικτ|παιχτ|ατομ)))(?!\\p{L})");
+  private static final Pattern MIDDAY =
+      Pattern.compile("(?<!\\p{L})(?:noon|midday|midnight|μεσημερ\\p{L}*|μεσανυχτα)(?!\\p{L})");
+  private static final Pattern LATE =
+      Pattern.compile(
+          "(?<!\\p{L})(?<!good )(?:afternoon|evening|night|tonight|απογευμα\\p{L}*|βραδ\\p{L}*|νυχτα|αποψε)(?!\\p{L})");
 
   private record Span(int start, int end) {}
 
   static String parse(String text) {
     String clocks =
-        text.replaceAll(
-            "(?:(?<!\\p{L})(?:στις|on|at)\\s+)?\\d{4}-\\d{2}-\\d{2}|day after tomorrow",
-            "                  ");
+        RequestedDate.withoutWritten(text).replace("day after tomorrow", "                  ");
+    if (RANGE.matcher(clocks).find()
+        || DOTTED.matcher(clocks).find()
+        || LATEST.matcher(clocks).find())
+      throw new SearchInputException(SearchInputException.Field.TIME);
     var values = new LinkedHashSet<LocalTime>();
     var spans = new ArrayList<Span>();
     var full = CLOCK.matcher(clocks);
@@ -88,6 +111,12 @@ final class SearchTime {
         throw new SearchInputException(SearchInputException.Field.TIME);
     }
     if (values.size() > 1) throw new SearchInputException(SearchInputException.Field.TIME);
+    // "Evening" alone, or with 8:30, must not search from the morning.
+    boolean late = LATE.matcher(clocks).find();
+    if (values.isEmpty()
+        ? late || MIDDAY.matcher(clocks).find()
+        : late && values.iterator().next().isBefore(LocalTime.NOON))
+      throw new SearchInputException(SearchInputException.Field.TIME);
     return values.isEmpty() ? "08:00" : values.iterator().next().toString();
   }
 
