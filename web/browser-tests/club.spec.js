@@ -103,13 +103,13 @@ test("brand returns to overview with click and keyboard", async ({ page }) => {
   await nav(page)
     .getByRole("button", { name: "Συνδρομές", exact: true })
     .click();
-  await page.getByRole("link", { name: "Padel Club — Επισκόπηση" }).click();
+  await page.getByRole("link", { name: /PADEL.*Επισκόπηση/ }).click();
   await expect(page.locator(".workspace")).toHaveAttribute(
     "data-page",
     "overview",
   );
   await nav(page).getByRole("button", { name: "Γήπεδα", exact: true }).click();
-  await page.getByRole("link", { name: "Padel Club — Επισκόπηση" }).focus();
+  await page.getByRole("link", { name: /PADEL.*Επισκόπηση/ }).focus();
   await page.keyboard.press("Enter");
   await expect(page.locator(".workspace")).toHaveAttribute(
     "data-page",
