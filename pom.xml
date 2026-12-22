@@ -21,7 +21,7 @@
     <jackson-2-bom.version>2.21.7</jackson-2-bom.version>
     <httpcore5.version>5.4.3</httpcore5.version>
     <httpclient5.version>5.6.5</httpclient5.version>
-    <tomcat.version>11.0.26</tomcat.version>
+    <tomcat.version>11.0.29</tomcat.version>
     <rabbit-amqp-client.version>5.37.0</rabbit-amqp-client.version>
     <freemarker.version>2.3.35</freemarker.version>
   </properties>
