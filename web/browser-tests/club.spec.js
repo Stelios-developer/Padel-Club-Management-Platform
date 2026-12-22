@@ -168,6 +168,49 @@ test("booking, named roster and cancellation work through the UI", async ({
   await expect(row).toContainText("Ακυρώθηκε");
 });
 
+for (const visibility of ["private", "open"])
+  test(`a player who leaves a game that is ${visibility} sees no access error`, async ({
+    page,
+  }) => {
+    const role = page.getByRole("combobox", { name: "Ρόλος στην επίδειξη" }),
+      dialog = page.getByRole("dialog"),
+      toast = page.locator("#toast"),
+      openPlayers = async () => {
+        await nav(page)
+          .getByRole("button", { name: /^Κρατήσεις/ })
+          .click();
+        await page
+          .getByRole("row")
+          .filter({ hasText: "12:00" })
+          .getByRole("button", { name: "Παίκτες", exact: true })
+          .click();
+      };
+    await demo(page, true);
+    await openPlayers();
+    await dialog
+      .getByLabel("Ορατότητα")
+      .selectOption(String(visibility === "open"));
+    await dialog.getByRole("button", { name: "Αποθήκευση παιχνιδιού" }).click();
+    await expect(toast).toHaveText("Το παιχνίδι ενημερώθηκε.");
+    await dialog.getByRole("button", { name: "Κλείσιμο", exact: true }).click();
+
+    await role.selectOption("member");
+    await nav(page).getByRole("button", { name: "Παιχνίδια" }).click();
+    await page.getByRole("button", { name: "Αποδοχή", exact: true }).click();
+    await expect(toast).toHaveText("Η πρόσκληση έγινε δεκτή.");
+    await openPlayers();
+    await dialog.getByRole("button", { name: "Αποχώρηση" }).click();
+    await expect(toast).toHaveText("Η συμμετοχή ακυρώθηκε.");
+    await expect(dialog.getByRole("alert")).toHaveCount(0);
+    if (visibility === "private") await expect(dialog).not.toBeVisible();
+    else {
+      await expect(dialog).toContainText("Ανοιχτό παιχνίδι");
+      await expect(
+        dialog.getByRole("button", { name: "Αποχώρηση" }),
+      ).toHaveCount(0);
+    }
+  });
+
 test("weekly booking summary and occupied-slot waitlist remain usable", async ({
   page,
 }) => {
