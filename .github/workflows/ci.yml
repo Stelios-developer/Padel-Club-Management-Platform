@@ -36,7 +36,11 @@ jobs:
         with: { distribution: temurin, java-version: "21", cache: maven }
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with: { node-version: "24" }
-      - run: mvn -B verify
+      # The only job that saves the shared Maven cache, so it runs every phase that
+      # the other jobs need. Image builds and security scans only read it.
+      - run: mvn -B install
+      # Same command as in the root Dockerfile, so image builds find it cached too.
+      - run: mvn -B -N org.apache.maven.plugins:maven-dependency-plugin:3.9.0:copy -Dartifact=io.opentelemetry.javaagent:opentelemetry-javaagent:2.20.1 -DoutputDirectory=target/otel
       - run: npm --prefix web run check && npm --prefix web test
       - run: node --test scripts/operations/production-config.test.mjs
       - run: docker compose --env-file .env.example config --quiet
@@ -53,11 +57,23 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
-        with: { distribution: temurin, java-version: "21", cache: maven }
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          # A separate cache: these profiles need plugins the shared one lacks.
+          cache-dependency-path: |
+            **/pom.xml
+            infra/security/toolchain.json
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with: { node-version: "24" }
       - name: Verify Docker is available
         run: docker info
+      # The installer still checks the SHA-512 of a cached archive.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .tools/security/maven/*.zip
+          key: maven-archive-${{ hashFiles('infra/security/toolchain.json') }}
       - name: Use the pinned Maven version
         run: |
           node scripts/security-install.mjs maven
@@ -150,6 +166,7 @@ jobs:
         with: { node-version: "24" }
       - name: Verify E2E readiness and SQL concurrency controls
         run: node --test scripts/e2e/*.test.mjs
+      - uses: ./.github/actions/maven-image-cache
       - name: Start real stack
         run: docker compose --env-file .env.example -p padel-e2e up -d --build --wait --wait-timeout 480
       - name: OIDC, PostgreSQL, RabbitMQ and SMTP integration / recovery tests
@@ -188,6 +205,7 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with: { node-version: "24" }
+      - uses: ./.github/actions/maven-image-cache
       - run: docker compose --env-file .env.example build
       - name: Prepare private deployment rehearsal
         run: |
@@ -280,6 +298,8 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with: { node-version: "24" }
+      - if: matrix.service != 'web'
+        uses: ./.github/actions/maven-image-cache
       - run: node scripts/security-install.mjs trivy syft
       - name: Build current source and enforce image gate
         env:

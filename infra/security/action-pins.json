@@ -31,6 +31,10 @@
     "tag": "v1.54.0",
     "sha": "cc326e45a6213360266dda4b30cc68095946d676"
   },
+  "actions/cache": {
+    "tag": "v6.1.0",
+    "sha": "55cc8345863c7cc4c66a329aec7e433d2d1c52a9"
+  },
   "actions/setup-java": {
     "tag": "v6.0.1",
     "sha": "de7274f081f381c8f8158605e0321c36c376e2e6"
