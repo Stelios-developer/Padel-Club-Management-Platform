@@ -40,7 +40,7 @@ const report = {
   },
   tools: {
     terraform: toolchain.terraform.version,
-    awsProvider: "6.67.0",
+    awsProvider: "6.75.0",
     trivy: toolchain.trivy.version,
   },
   nodePolicyTests: {

@@ -7,7 +7,7 @@
     "provenance": "Official GitHub release asset digest, checked 2026-10-11"
   },
   "prettier": {
-    "version": "3.9.9",
+    "version": "3.10.3",
     "source": "web/package-lock.json"
   }
 }
