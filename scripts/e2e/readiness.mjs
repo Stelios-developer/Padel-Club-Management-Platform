@@ -31,9 +31,20 @@ export function dependencyRecovered(metrics, circuit) {
   );
 }
 
+// After a restart the gateway can still know the stopped instance next to the
+// new one, so one successful read does not mean the next request succeeds. Its
+// own refused-connection HTTP 500 carries a WebFlux requestId; a 500 returned by
+// a service does not and stays an immediate failure.
+export function routeUnavailable(response) {
+  return (
+    [502, 503].includes(response.status) ||
+    (response.status === 500 && Boolean(response.data?.requestId))
+  );
+}
+
 export async function recoveredRead(read, metrics, circuit) {
   const response = await read();
-  if (response.status === 503) return false;
+  if (routeUnavailable(response)) return false;
   // Unexpected authorization/domain responses reach the caller's assertion
   // immediately. Only successful bootstrap reads may await circuit recovery.
   if (response.status !== 200) return response;

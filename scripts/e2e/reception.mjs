@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { recoveredRead } from "./readiness.mjs";
+import { recoveredRead, routeUnavailable } from "./readiness.mjs";
 import { today, addDays, athensInstant, localDate } from "../../web/utils.js";
 export async function verifyReception({
   test,
@@ -540,22 +540,15 @@ export async function verifyReception({
         until(
           async () => {
             const response = await request();
-            return [502, 503].includes(response.status) ? false : response;
+            return routeUnavailable(response) ? false : response;
           },
           label,
           180000,
         );
       await compose("restart", "booking-service");
-      // The signed gateway maps a refused connection during endpoint handover
-      // to 500. Permit that only in this initial positive bootstrap read;
-      // business reads/writes below still reject 500 immediately.
-      const restoredHistory = await until(
-        async () => {
-          const response = await history(b.id);
-          return [500, 502, 503].includes(response.status) ? false : response;
-        },
+      const restoredHistory = await available(
+        () => history(b.id),
         "Reception after service restart",
-        180000,
       );
       assert.equal(
         restoredHistory.status,
@@ -578,7 +571,7 @@ export async function verifyReception({
           ),
         "Persisted move response after service restart",
       );
-      assert.equal(replay.status, 200);
+      assert.equal(replay.status, 200, JSON.stringify(replay.data));
       assert.deepEqual(replay.data, moved);
       // Gateway recovery does not imply the access-service Feign cache has
       // observed booking's re-registration. Prove that dependent path too.
@@ -633,7 +626,7 @@ export async function verifyReception({
       const persisted = await until(
         async () => {
           const response = await api(admin, attendancePath);
-          return [502, 503].includes(response.status) ? false : response;
+          return routeUnavailable(response) ? false : response;
         },
         "Persisted attendance route after restart",
         180000,
@@ -662,7 +655,7 @@ export async function verifyReception({
               "PUT",
               { status, reason: "Post-restart attendance recovery E2E" },
             );
-            return [502, 503].includes(response.status) ? false : response;
+            return routeUnavailable(response) ? false : response;
           },
           "Attendance write and eligibility recover: " + status,
           180000,
