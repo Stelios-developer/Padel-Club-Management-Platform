@@ -1,0 +1,22 @@
+name: Maven cache for image builds
+description: Give Dockerfile builds the Maven repository cached by the verify job
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+      id: java
+      with:
+        distribution: temurin
+        java-version: "21"
+        cache: maven
+        cache-read-only: true
+    # BuildKit cache mounts start empty on every runner. This fills the one the
+    # root Dockerfile uses; without a cache hit the build downloads as before.
+    - if: steps.java.outputs.cache-hit == 'true'
+      shell: bash
+      run: |
+        docker build --file - "$HOME/.m2/repository" <<'DOCKERFILE'
+        FROM maven:3.9.11-eclipse-temurin-21@sha256:6fdc855a6ed81d288ca7ca37ac6ff5e9308b612485c0801d70b25a858c83d237
+        RUN --mount=type=bind,target=/cached --mount=type=cache,target=/root/.m2 \
+            mkdir -p /root/.m2/repository && cp -a /cached/. /root/.m2/repository/
+        DOCKERFILE

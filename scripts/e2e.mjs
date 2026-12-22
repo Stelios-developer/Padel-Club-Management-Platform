@@ -10,7 +10,7 @@ import { today, addDays, athensInstant } from "../web/utils.js";
 import { verifyPadel } from "./e2e/padel.mjs";
 import { verifyReception } from "./e2e/reception.mjs";
 import { assertConcurrentExclusion } from "./e2e/sql-conflicts.mjs";
-import { recoveredRead } from "./e2e/readiness.mjs";
+import { recoveredRead, routeUnavailable } from "./e2e/readiness.mjs";
 import { removeIsolatedIdentity } from "./e2e/cleanup.mjs";
 import { loadKubernetesTestTarget } from "./kubernetes/test-target.mjs";
 
@@ -380,6 +380,16 @@ const bookingRequest = (hour = "16:00", courtId = court.id) => ({
   durationMinutes: 60,
   players: 4,
 });
+async function afterRestart(request, description) {
+  return until(
+    async () => {
+      const response = await request();
+      return routeUnavailable(response) ? false : response;
+    },
+    description,
+    180000,
+  );
+}
 async function book(hour = "16:00") {
   const key = randomUUID(),
     body = bookingRequest(hour);
@@ -1377,20 +1387,25 @@ try {
         "Booking survives service restart",
         180000,
       );
-      const replay = await api(
-        member,
-        "/api/bookings",
-        "POST",
-        replayBookingBody,
-        "el-GR",
-        replayBookingKey,
+      const replay = await afterRestart(
+        () =>
+          api(
+            member,
+            "/api/bookings",
+            "POST",
+            replayBookingBody,
+            "el-GR",
+            replayBookingKey,
+          ),
+        "Booking response after service restart",
       );
-      assert.equal(replay.status, 200);
+      assert.equal(replay.status, 200, JSON.stringify(replay.data));
       assert.deepEqual(replay.data, replayBooking);
-      assert.equal(
-        (await api(member, `/api/bookings/${replayBooking.id}`)).data.status,
-        "CANCELLED",
+      const cancelled = await afterRestart(
+        () => api(member, `/api/bookings/${replayBooking.id}`),
+        "Cancelled booking after service restart",
       );
+      assert.equal(cancelled.data.status, "CANCELLED");
     });
     await test("Subscription response and idempotency key survive a service restart", async () => {
       await compose("restart", "subscription-service");
@@ -1408,13 +1423,17 @@ try {
         "Subscription route ready after restart",
         180000,
       );
-      const replay = await api(
-        admin,
-        "/api/subscriptions",
-        "POST",
-        subscriptionBody,
-        "el-GR",
-        subscriptionKey,
+      const replay = await afterRestart(
+        () =>
+          api(
+            admin,
+            "/api/subscriptions",
+            "POST",
+            subscriptionBody,
+            "el-GR",
+            subscriptionKey,
+          ),
+        "Subscription response after service restart",
       );
       assert.equal(replay.status, 200, JSON.stringify(replay.data));
       assert.deepEqual(replay.data, subscription);

@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { dependencyRecovered, recoveredRead } from "./readiness.mjs";
+import {
+  dependencyRecovered,
+  recoveredRead,
+  routeUnavailable,
+} from "./readiness.mjs";
 
 const circuit = "MemberClientget";
 const metrics = (state = "closed", failed = 0, name = circuit) =>
@@ -72,4 +76,28 @@ test("only unavailable bootstrap reads retry; unexpected HTTP replies remain imm
       response,
     );
   }
+});
+
+test("a gateway handover is retried; a service failure is not", async () => {
+  // Gateway body for a stopped instance, then the MVC body of a failing service.
+  const refused = {
+    status: 500,
+    data: { path: "/api/bookings/1", status: 500, requestId: "a7dd047f-2" },
+  };
+  const failed = {
+    status: 500,
+    data: { path: "/api/bookings/1", status: 500 },
+  };
+  for (const response of [refused, { status: 502 }, { status: 503 }])
+    assert.equal(routeUnavailable(response), true);
+  for (const response of [failed, { status: 500, data: "" }, { status: 200 }])
+    assert.equal(routeUnavailable(response), false);
+  assert.equal(
+    await recoveredRead(
+      async () => refused,
+      async () => assert.fail("The route is not ready yet"),
+      circuit,
+    ),
+    false,
+  );
 });
