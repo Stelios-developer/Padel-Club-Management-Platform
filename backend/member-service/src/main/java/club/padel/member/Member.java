@@ -1,6 +1,6 @@
 package club.padel.member;
 
-import club.padel.common.Models.MemberView;
+import club.padel.common.clients.Models.MemberView;
 import jakarta.persistence.*;
 import java.util.UUID;
 

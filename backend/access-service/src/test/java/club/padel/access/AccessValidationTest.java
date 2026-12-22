@@ -3,8 +3,11 @@ package club.padel.access;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-import club.padel.common.*;
-import club.padel.common.Models.*;
+import club.padel.common.clients.BookingClient;
+import club.padel.common.clients.MemberClient;
+import club.padel.common.clients.Models.*;
+import club.padel.common.clients.SubscriptionClient;
+import club.padel.common.security.Caller;
 import java.time.*;
 import java.util.UUID;
 import org.junit.jupiter.api.*;

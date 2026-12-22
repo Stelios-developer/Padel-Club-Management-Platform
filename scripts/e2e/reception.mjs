@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { recoveredRead, routeUnavailable } from "./readiness.mjs";
-import { today, addDays, athensInstant, localDate } from "../../web/utils.js";
+import {
+  today,
+  addDays,
+  athensInstant,
+  localDate,
+} from "../../web/src/shared/utils.js";
 export async function verifyReception({
   test,
   api,

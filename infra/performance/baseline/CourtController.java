@@ -1,6 +1,11 @@
-package club.padel.booking;
+package club.padel.booking.availability;
 
-import club.padel.common.ApiException;
+import club.padel.booking.courts.Court;
+import club.padel.booking.courts.CourtRepository;
+import club.padel.booking.schedule.BookingRepository;
+import club.padel.booking.schedule.BookingRules;
+import club.padel.booking.waitlist.WaitlistService;
+import club.padel.common.errors.ApiException;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.time.*;

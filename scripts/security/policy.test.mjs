@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { evaluateTrivy, evaluateSarif } from "../security-policy.mjs";
+import { evaluateTrivy, evaluateSarif } from "./security-policy.mjs";
 const report = (vulnerabilities) => ({
   SchemaVersion: 2,
   ArtifactName: "fixture",

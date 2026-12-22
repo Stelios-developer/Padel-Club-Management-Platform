@@ -5,8 +5,8 @@ import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 
-import club.padel.common.MemberClient;
-import club.padel.common.Models.MemberView;
+import club.padel.common.clients.MemberClient;
+import club.padel.common.clients.Models.MemberView;
 import java.util.*;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;

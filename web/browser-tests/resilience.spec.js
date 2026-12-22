@@ -8,7 +8,7 @@ async function authenticatedFixture(page, mode = "notifications") {
     route.fulfill({
       contentType: "text/javascript",
       body: `
-    import {demoUser} from '/demo.js';
+    import {demoUser} from '/demo/demo.js';
     export const configureAuth=async()=>{};
     export const callback=async()=>({...demoUser,realm_access:{roles:['MEMBER']}});
     export const login=async()=>{};
@@ -20,7 +20,7 @@ async function authenticatedFixture(page, mode = "notifications") {
     route.fulfill({
       contentType: "text/javascript",
       body: `
-    import {demoRequest} from '/demo.js';
+    import {demoRequest} from '/demo/demo.js';
     let failed=false;
     export const configureApi=()=>{};
     export async function request(path, options){

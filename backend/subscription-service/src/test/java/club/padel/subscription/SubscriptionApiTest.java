@@ -6,9 +6,10 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-import club.padel.common.*;
-import club.padel.common.Models.MemberView;
+import club.padel.common.clients.MemberClient;
+import club.padel.common.clients.Models.MemberView;
 import club.padel.common.events.OutboxRepository;
+import club.padel.common.idempotency.Idempotency;
 import java.time.*;
 import java.util.*;
 import org.junit.jupiter.api.*;
@@ -33,7 +34,7 @@ class SubscriptionApiTest {
   @MockitoBean MemberClient members;
   @MockitoBean JwtDecoder jwtDecoder;
   // These H2 tests cover subscription rules; PostgreSQL idempotency is exercised by
-  // scripts/e2e.mjs.
+  // scripts/e2e/e2e.mjs.
   @MockitoBean Idempotency idempotency;
 
   @BeforeEach

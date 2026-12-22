@@ -65,18 +65,18 @@ test("documentation links must ship with the repository rather than point to loc
 });
 
 test("ESM side-effect, query-versioned and dynamic imports require published source", () => {
-  const published = new Set(["web/api.js"]);
+  const published = new Set(["web/src/server-access/api.js"]);
   assert.deepEqual(
     sourceProblems(
-      "web/app.js",
-      statement("import { request } from", "./api.js?v=4"),
+      "web/src/app.js",
+      statement("import { request } from", "./server-access/api.js?v=4"),
       published,
     ),
     [],
   );
   assert.equal(
     sourceProblems(
-      "web/app.js",
+      "web/src/app.js",
       statement("import", "./missing.js") + statement("import(", "./other.js"),
       published,
     ).length,
@@ -87,12 +87,12 @@ test("ESM side-effect, query-versioned and dynamic imports require published sou
 test("browser modules cannot import tooling even when the file is published", () => {
   assert.match(
     sourceProblems(
-      "web/ui/pages.js",
+      "web/src/shell/pages.js",
       statement(
         "import { deploy } from",
-        "../../scripts/deploy-production.mjs",
+        "../../../scripts/production/deploy-production.mjs",
       ),
-      new Set(["scripts/deploy-production.mjs"]),
+      new Set(["scripts/production/deploy-production.mjs"]),
     )[0],
     /browser code imports tooling/,
   );
@@ -104,7 +104,7 @@ test("Java services own their packages and communicate through common contracts"
   assert.deepEqual(
     sourceProblems(
       file,
-      "package club.padel.booking;\nimport club.padel.common.MemberClient;",
+      "package club.padel.booking;\nimport club.padel.common.clients.MemberClient;",
       new Set(),
     ),
     [],
@@ -136,20 +136,20 @@ test("Java ownership checks reject legacy root modules instead of bypassing back
 
 test("all runtime browser modules reject Node, npm and operator imports", () => {
   for (const file of [
-    "web/api.js",
-    "web/demo.js",
-    "web/ui/dialogs/booking.js",
+    "web/src/server-access/api.js",
+    "web/src/demo/demo.js",
+    "web/src/bookings/dialog.js",
   ]) {
     for (const specifier of [
       "node:fs",
       "lodash",
       "../".repeat(file.split("/").length - 1) +
-        "scripts/deploy-production.mjs",
+        "scripts/production/deploy-production.mjs",
     ]) {
       const problems = sourceProblems(
         file,
         statement("import", specifier),
-        new Set(["scripts/deploy-production.mjs"]),
+        new Set(["scripts/production/deploy-production.mjs"]),
       );
       assert(
         problems.some((problem) => /browser/.test(problem)),
@@ -158,23 +158,23 @@ test("all runtime browser modules reject Node, npm and operator imports", () => 
     }
   }
   assert.match(
-    sourceProblems("web/ui/private.json", "{}", new Set())[0],
+    sourceProblems("web/src/shell/private.json", "{}", new Set())[0],
     /runtime JavaScript/,
   );
 });
 
 test("browser cycle checks allow shared dependencies but reject cycles", () => {
   const valid = new Map([
-    ["web/app.js", "import './ui/a.js'; import './ui/b.js';"],
-    ["web/ui/a.js", "import '../utils.js';"],
-    ["web/ui/b.js", "import '../utils.js';"],
-    ["web/utils.js", "export const value = 1;"],
+    ["web/src/app.js", "import './shell/a.js'; import './shell/b.js';"],
+    ["web/src/shell/a.js", "import '../shared/utils.js';"],
+    ["web/src/shell/b.js", "import '../shared/utils.js';"],
+    ["web/src/shared/utils.js", "export const value = 1;"],
   ]);
   assert.deepEqual(browserCycles(valid), []);
-  valid.set("web/utils.js", "import './ui/a.js?v=1';");
+  valid.set("web/src/shared/utils.js", "import '../shell/a.js?v=1';");
   assert.match(
     browserCycles(valid)[0],
-    /web\/ui\/a.js -> web\/utils.js -> web\/ui\/a.js/,
+    /web\/src\/shell\/a.js -> web\/src\/shared\/utils.js -> web\/src\/shell\/a.js/,
   );
 });
 

@@ -5,7 +5,7 @@ ARG VARIANT=optimized
 ENV MAVEN_OPTS=-Xmx512m
 # A reproducible reference build without restoring old code in the user's checkout.
 RUN case "$VARIANT" in \
-      baseline) cp infra/performance/baseline/CourtController.java backend/booking-service/src/main/java/club/padel/booking/CourtController.java ;; \
+      baseline) cp infra/performance/baseline/CourtController.java backend/booking-service/src/main/java/club/padel/booking/availability/CourtController.java ;; \
       optimized) ;; \
       *) echo 'VARIANT must be baseline or optimized' >&2; exit 1 ;; \
     esac

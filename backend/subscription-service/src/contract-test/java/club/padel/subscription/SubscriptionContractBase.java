@@ -2,8 +2,8 @@ package club.padel.subscription;
 
 import static org.mockito.Mockito.*;
 
-import club.padel.common.*;
-import club.padel.common.Models.MemberView;
+import club.padel.common.clients.MemberClient;
+import club.padel.common.clients.Models.MemberView;
 import club.padel.common.events.OutboxRepository;
 import io.restassured.module.mockmvc.RestAssuredMockMvc;
 import java.time.LocalDate;

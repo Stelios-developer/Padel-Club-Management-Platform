@@ -21,13 +21,13 @@ jobs:
           cache-read-only: true
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with: { node-version: "24" }
-      - run: node scripts/security-install.mjs
+      - run: node scripts/security/security-install.mjs
       - run: .tools/security/actionlint/actionlint
-      - run: node --test scripts/security/*.test.mjs scripts/verify-release.test.mjs
+      - run: node --test scripts/security/*.test.mjs scripts/release/verify-release.test.mjs
       - name: Populate Maven dependency metadata before POM scan
         env: { MAVEN_OPTS: "-Xmx512m" }
         run: mvn -B install -DskipTests
-      - run: node scripts/security-scan.mjs source
+      - run: node scripts/security/security-scan.mjs source
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
         with:
@@ -87,7 +87,7 @@ jobs:
           for report in .runtime/security/codeql/*.sarif; do
             [ -f "$report" ] || continue
             found=1
-            node scripts/security-policy.mjs sarif "$report" ".runtime/security/codeql-$LANGUAGE.gate.json"
+            node scripts/security/security-policy.mjs sarif "$report" ".runtime/security/codeql-$LANGUAGE.gate.json"
           done
           [ "$found" -eq 1 ]
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

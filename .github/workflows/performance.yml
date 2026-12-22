@@ -19,17 +19,17 @@ jobs:
           MAVEN_OPTS: -Xmx512m
         run: mvn -B -pl :member-service,:subscription-service,:booking-service -am package -DskipTests
       - name: Prepare isolated jars and record host limits
-        run: node scripts/performance.mjs prepare
+        run: node scripts/performance/performance.mjs prepare
       - name: Start dedicated PostgreSQL, Keycloak and three domain services
         run: |
           docker compose -f infra/performance/compose.yml --profile load pull
           docker compose -f infra/performance/compose.yml up -d
-          node scripts/performance.mjs ready
-          node scripts/performance.mjs seed
+          node scripts/performance/performance.mjs ready
+          node scripts/performance/performance.mjs seed
       - name: Warm up, then verify HTTP and persisted correctness under load
         run: |
-          node scripts/performance.mjs run optimized-warmup
-          node scripts/performance.mjs run optimized-1
+          node scripts/performance/performance.mjs run optimized-warmup
+          node scripts/performance/performance.mjs run optimized-1
       - name: Save sanitized container logs
         if: always()
         run: docker compose -f infra/performance/compose.yml logs --no-color > .runtime/performance/containers.log

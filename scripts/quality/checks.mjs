@@ -1,7 +1,7 @@
 import { readFile, open } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { run } from "./process.mjs";
-import { syncConfig } from "../sync-k8s-config.mjs";
+import { syncConfig } from "../kubernetes/sync-k8s-config.mjs";
 import { privateExamples, privatePublicationPath } from "./paths.mjs";
 import { sourceProblems, browserCycles } from "./source.mjs";
 export { privatePublicationPath, localTarget } from "./paths.mjs";
@@ -19,14 +19,14 @@ export async function checkRepository(files) {
     try {
       if ((await handle.stat()).size >= 100 * 1024 * 1024)
         problems.push(`Oversized source file: ${file}`);
-      if (/\.(?:md|js|mjs|cjs|java)$/.test(file) || file.startsWith("web/ui/"))
+      if (/\.(?:md|js|mjs|cjs|java)$/.test(file) || file.startsWith("web/src/"))
         source = await handle.readFile("utf8");
     } finally {
       await handle.close();
     }
     if (/\.(?:js|mjs|cjs)$/.test(file))
       run(process.execPath, ["--check", file]);
-    if (/\.(?:md|js|mjs|cjs|java)$/.test(file) || file.startsWith("web/ui/")) {
+    if (/\.(?:md|js|mjs|cjs|java)$/.test(file) || file.startsWith("web/src/")) {
       sources.set(file, source);
       problems.push(...sourceProblems(file, source, published));
     }

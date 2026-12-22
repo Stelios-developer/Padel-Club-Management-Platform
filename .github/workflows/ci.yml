@@ -21,7 +21,7 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm --prefix web ci
       - run: npm run check && npm run format:check
-      - run: node --test scripts/sync-k8s-config.test.mjs scripts/quality/*.test.mjs
+      - run: node --test scripts/kubernetes/sync-k8s-config.test.mjs scripts/quality/*.test.mjs
   security:
     permissions:
       contents: read
@@ -42,7 +42,7 @@ jobs:
       # Same command as in the root Dockerfile, so image builds find it cached too.
       - run: mvn -B -N org.apache.maven.plugins:maven-dependency-plugin:3.9.0:copy -Dartifact=io.opentelemetry.javaagent:opentelemetry-javaagent:2.20.1 -DoutputDirectory=target/otel
       - run: npm --prefix web run check && npm --prefix web test
-      - run: node --test scripts/operations/production-config.test.mjs
+      - run: node --test scripts/production/production-config.test.mjs
       - run: docker compose --env-file .env.example config --quiet
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
@@ -76,7 +76,7 @@ jobs:
           key: maven-archive-${{ hashFiles('infra/security/toolchain.json') }}
       - name: Use the pinned Maven version
         run: |
-          node scripts/security-install.mjs maven
+          node scripts/security/security-install.mjs maven
           .tools/security/maven/apache-maven-3.9.11/bin/mvn --version
           echo "$PWD/.tools/security/maven/apache-maven-3.9.11/bin" >> "$GITHUB_PATH"
       - name: PostgreSQL, RabbitMQ, Toxiproxy and producer/consumer contracts
@@ -86,8 +86,8 @@ jobs:
       - name: Export verification report
         if: always()
         run: |
-          node scripts/backend-quality-report.mjs --output test-results/backend-quality.json
-          node scripts/resilience-report.mjs --output test-results/resilience.json
+          node scripts/quality/backend-quality-report.mjs --output test-results/backend-quality.json
+          node scripts/quality/resilience-report.mjs --output test-results/resilience.json
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
         with:
@@ -170,16 +170,16 @@ jobs:
       - name: Start real stack
         run: docker compose --env-file .env.example -p padel-e2e up -d --build --wait --wait-timeout 480
       - name: OIDC, PostgreSQL, RabbitMQ and SMTP integration / recovery tests
-        run: node scripts/e2e.mjs --resilience
+        run: node scripts/e2e/e2e.mjs --resilience
       - name: Quiesce database writers before the backup rehearsal
         run: docker compose --env-file .env.example -p padel-e2e stop web api-gateway member-service subscription-service booking-service access-service notification-service assistant-service keycloak
       - name: Encrypted backup and isolated restore rehearsal
         run: |
-          node scripts/prepare-production.mjs --local-test --output .runtime/production-check
-          node scripts/backup.mjs --project padel-e2e --user padel --key-file .runtime/production-check/secrets/backup_key --output .runtime/backups/ci
+          node scripts/production/prepare-production.mjs --local-test --output .runtime/production-check
+          node scripts/backup/backup.mjs --project padel-e2e --user padel --key-file .runtime/production-check/secrets/backup_key --output .runtime/backups/ci
           docker compose --env-file .runtime/production-check/.env -f .runtime/production-check/compose.yml -p padel-restore-check up -d --wait postgres
-          node scripts/restore-check.mjs --project padel-restore-check --compose .runtime/production-check/compose.yml --env-file .runtime/production-check/.env --user padel_admin --key-file .runtime/production-check/secrets/backup_key --backup .runtime/backups/ci --report test-results/backup-restore.json
-          node scripts/backup-guards.mjs --project padel-restore-check --compose .runtime/production-check/compose.yml --env-file .runtime/production-check/.env --user padel_admin --key-file .runtime/production-check/secrets/backup_key --backup .runtime/backups/ci --report test-results/backup-guards.json
+          node scripts/backup/restore-check.mjs --project padel-restore-check --compose .runtime/production-check/compose.yml --env-file .runtime/production-check/.env --user padel_admin --key-file .runtime/production-check/secrets/backup_key --backup .runtime/backups/ci --report test-results/backup-restore.json
+          node scripts/backup/backup-guards.mjs --project padel-restore-check --compose .runtime/production-check/compose.yml --env-file .runtime/production-check/.env --user padel_admin --key-file .runtime/production-check/secrets/backup_key --backup .runtime/backups/ci --report test-results/backup-guards.json
       - name: Save container diagnostics
         if: always()
         run: |
@@ -210,17 +210,17 @@ jobs:
       - name: Prepare private deployment rehearsal
         run: |
           mkdir -p test-results
-          node scripts/prepare-production.mjs --local-test --output .runtime/production-check
-          node scripts/deploy-production.mjs --bundle .runtime/production-check --local-test --check-only
+          node scripts/production/prepare-production.mjs --local-test --output .runtime/production-check
+          node scripts/production/deploy-production.mjs --bundle .runtime/production-check --local-test --check-only
           docker compose --env-file .runtime/production-check/.env -f .runtime/production-check/compose.yml -p padel-production-check up -d --wait postgres rabbitmq keycloak web caddy mailpit alertmanager
       - name: HTTPS, database permissions, real TOTP and SMTP
-        run: node scripts/production-check.mjs --project padel-production-check --compose .runtime/production-check/compose.yml --env-file .runtime/production-check/.env --user padel_admin --report test-results/production.json
+        run: node scripts/production/production-check.mjs --project padel-production-check --compose .runtime/production-check/compose.yml --env-file .runtime/production-check/.env --user padel_admin --report test-results/production.json
       - name: Alert rule timers, private service accounts and complete alert pipeline
         run: |
           docker compose --env-file .runtime/production-check/.env -f .runtime/production-check/compose.yml -p padel-production-check run --rm --no-deps -T -v ./infra/production/alerts-tests.yml:/etc/prometheus/alerts-tests.yml:ro --entrypoint /bin/promtool prometheus test rules /etc/prometheus/alerts-tests.yml
           docker compose --env-file .runtime/production-check/.env -f .runtime/production-check/compose.yml -p padel-production-check stop keycloak
           docker compose --env-file .runtime/production-check/.env -f .runtime/production-check/compose.yml -p padel-production-check up -d --wait config-server discovery-server prometheus
-          node scripts/production-services-check.mjs --project padel-production-check --compose .runtime/production-check/compose.yml --env-file .runtime/production-check/.env --user padel_admin --report test-results/production-services.json
+          node scripts/production/production-services-check.mjs --project padel-production-check --compose .runtime/production-check/compose.yml --env-file .runtime/production-check/.env --user padel_admin --report test-results/production-services.json
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
         with:
@@ -250,17 +250,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/kubernetes/verify-release.mjs
       - name: Create isolated kind cluster and deploy pinned images
-        run: node scripts/kubernetes.mjs up --cluster padel-ci
+        run: node scripts/kubernetes/kubernetes.mjs up --cluster padel-ci
       - name: Real Kubernetes OIDC, domain, messaging and pod/PVC recovery
-        run: node scripts/kubernetes.mjs test --cluster padel-ci
+        run: node scripts/kubernetes/kubernetes.mjs test --cluster padel-ci
       - name: Verify actual read-only infrastructure mounts and optimized identity startup
-        run: node scripts/kubernetes.mjs security --cluster padel-ci
+        run: node scripts/kubernetes/kubernetes.mjs security --cluster padel-ci
       - name: Export redacted deployment evidence
         if: always()
-        run: node scripts/kubernetes.mjs report --cluster padel-ci
+        run: node scripts/kubernetes/kubernetes.mjs report --cluster padel-ci
       - name: Private container diagnostics on failure
         if: failure()
-        run: node scripts/kubernetes.mjs diagnostics --cluster padel-ci
+        run: node scripts/kubernetes/kubernetes.mjs diagnostics --cluster padel-ci
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
         with:
@@ -300,7 +300,7 @@ jobs:
         with: { node-version: "24" }
       - if: matrix.service != 'web'
         uses: ./.github/actions/maven-image-cache
-      - run: node scripts/security-install.mjs trivy syft
+      - run: node scripts/security/security-install.mjs trivy syft
       - name: Build current source and enforce image gate
         env:
           SERVICE: ${{ matrix.service }}
@@ -310,7 +310,7 @@ jobs:
           else
             docker build --build-arg SERVICE="$SERVICE" -t "padel/ci:$SERVICE" .
           fi
-          node scripts/security-scan.mjs image "padel/ci:$SERVICE" "$SERVICE"
+          node scripts/security/security-scan.mjs image "padel/ci:$SERVICE" "$SERVICE"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
         with:
