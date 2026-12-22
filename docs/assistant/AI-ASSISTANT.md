@@ -4,7 +4,7 @@
 
 Η προηγούμενη [v12](AI-IMPROVEMENTS.md) πέρασε 100/100 κλειδωμένα regression cases. Η διαθεσιμότητα πλέον χρησιμοποιεί typed server parsing και πραγματικό read-only API, ενώ το μοντέλο ελέγχει τη συνάφεια επιλεγμένων εγκεκριμένων κανόνων. Οι σημερινοί προϋπολογισμοί HTTP είναι 25s συνολικά, 20s για model exchange και 3s για booking exchange· η αρνητική DNS cache απενεργοποιείται πριν την εκκίνηση της υπηρεσίας. Οι περιγραφές των αρχικών σταδίων παρακάτω είναι ιστορικές· το νεότερο runbook καταγράφει την τρέχουσα συμπεριφορά και τα όρια.
 
-Το `assistant-service` είναι ανεξάρτητη Java 21 / Spring Boot 4 υπηρεσία με Spring AI **2.0.1**, Ollama και PostgreSQL/pgvector. Το web διαθέτει ενότητα «Βοηθός λέσχης» για authenticated χρήστες. Το AI παραμένει προαιρετικό: το βασικό Compose stack δεν απαιτεί μοντέλα ή το vector database.
+Το `assistant-service` είναι ανεξάρτητη Java 21 / Spring Boot 4 υπηρεσία με Spring AI **2.1.1**, Ollama και PostgreSQL/pgvector. Το web διαθέτει ενότητα «Βοηθός λέσχης» για authenticated χρήστες. Το AI παραμένει προαιρετικό: το βασικό Compose stack δεν απαιτεί μοντέλα ή το vector database.
 
 Προστέθηκαν [Resilience4j circuit/bulkhead και HTTP workflow budget](../backend/BACKEND-RESILIENCE.md): ένα αίτημα ανά replica, 429 σε εξάντληση χωρητικότητας, UNAVAILABLE σε dependency failure/OPEN circuit, χωρίς model retries. Το ίδιο prompt/model παραμένει, αλλά οι τελευταίες πλήρεις quality μετρήσεις προηγήθηκαν αυτών των transport αλλαγών.
 
