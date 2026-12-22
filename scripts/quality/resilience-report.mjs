@@ -2,9 +2,21 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import assert from "node:assert/strict";
 const suites = [
-  ["booking-service", "booking", "BookingResilienceIT", 4],
-  ["assistant-service", "assistant", "AssistantResilienceIT", 4],
-  ["notification-service", "messaging", "MessagingPostgresIT", 5],
+  ["booking-service", "booking", "booking.bookings", "BookingResilienceIT", 4],
+  [
+    "assistant-service",
+    "assistant",
+    "assistant.limits",
+    "AssistantResilienceIT",
+    4,
+  ],
+  [
+    "notification-service",
+    "messaging",
+    "notification.inbox",
+    "MessagingPostgresIT",
+    5,
+  ],
 ];
 const expected = new Set([
   "eligibility-latency",
@@ -19,7 +31,7 @@ const expected = new Set([
 ]);
 const evidence = [];
 const junit = [];
-for (const [module, name, suite, count] of suites) {
+for (const [module, name, group, suite, count] of suites) {
   const data = JSON.parse(
     await fs.readFile(
       path.join("backend", module, "target", `resilience-${name}.json`),
@@ -43,7 +55,7 @@ for (const [module, name, suite, count] of suites) {
       "backend",
       module,
       "target/failsafe-reports",
-      `TEST-club.padel.${module.replace("-service", "")}.${suite}.xml`,
+      `TEST-club.padel.${group}.${suite}.xml`,
     ),
     "utf8",
   );
