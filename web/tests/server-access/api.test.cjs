@@ -10,6 +10,22 @@ test("missing membership explains the next step while other conflicts keep their
       "Χρειάζεται ενεργή συνδρομή την ημέρα του παιχνιδιού. Δες τα προγράμματα στις Συνδρομές και ενεργοποίησέ τη στην υποδοχή.",
     ],
     ["This slot was just booked.", "This slot was just booked."],
+    [
+      "You can have up to 8 upcoming bookings. Play or cancel one before booking again.",
+      "Μπορείς να έχεις έως 8 επερχόμενες κρατήσεις. Παίξε ή ακύρωσε μία για να κλείσεις νέα.",
+    ],
+    [
+      "This court has 1 upcoming bookings. Closing it cancels them and notifies the players.",
+      "Το γήπεδο έχει 1 επερχόμενη κράτηση. Αν κλείσει, η κράτηση ακυρώνεται και οι παίκτες ειδοποιούνται.",
+    ],
+    [
+      "This court has 12 upcoming bookings. Closing it cancels them and notifies the players.",
+      "Το γήπεδο έχει 12 επερχόμενες κρατήσεις. Αν κλείσει, οι κρατήσεις ακυρώνονται και οι παίκτες ειδοποιούνται.",
+    ],
+    [
+      "This member already has a subscription from 2026-10-01 to 2026-10-31. Choose dates outside it.",
+      "Το μέλος έχει ήδη συνδρομή 1 Οκτ – 31 Οκτ. Διάλεξε άλλες ημερομηνίες.",
+    ],
   ]) {
     const send = createApiClient({
       getToken: async () => "test",

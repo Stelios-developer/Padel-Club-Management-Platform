@@ -30,6 +30,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 @ActiveProfiles("test")
 class BookingIntegrationTest {
   static final UUID COURT = UUID.fromString("11111111-1111-1111-1111-111111111111");
+  static final UUID OTHER = UUID.fromString("22222222-2222-2222-2222-222222222222");
   static final UUID MEMBER = UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
   static final Instant NOW = Instant.parse("2026-10-01T06:00:00Z"),
       START = Instant.parse("2026-10-02T15:00:00Z");
@@ -83,6 +84,71 @@ class BookingIntegrationTest {
       assertThat(bookings.count()).isEqualTo(1);
       assertThat(outbox.count()).isEqualTo(1);
     } finally {
+      executor.shutdownNow();
+    }
+  }
+
+  void book(int games) {
+    for (int day = 0; day < games; day++)
+      service.create(COURT, null, START.plus(Duration.ofDays(day)), 60, 4);
+  }
+
+  @Test
+  void memberMayHoldEightUpcomingBookings() {
+    book(8);
+    assertThatThrownBy(() -> service.create(OTHER, null, START.plusSeconds(7200), 60, 4))
+        .isInstanceOfSatisfying(
+            ApiException.class, error -> assertThat(error.status.value()).isEqualTo(409))
+        .hasMessageContaining("up to 8 upcoming bookings");
+    assertThat(bookings.count()).isEqualTo(8);
+    assertThat(outbox.count()).isEqualTo(8);
+    // Reception may go beyond the limit.
+    when(caller.staff()).thenReturn(true);
+    service.create(OTHER, MEMBER, START.plusSeconds(7200), 60, 4);
+    assertThat(bookings.count()).isEqualTo(9);
+  }
+
+  @Test
+  void cancelledAndPlayedBookingsDoNotCountTowardsTheLimit() {
+    book(8);
+    service.cancel(bookings.findAll().getFirst().id);
+    service.create(OTHER, null, START, 60, 4);
+    assertThatThrownBy(() -> service.create(OTHER, null, START.plusSeconds(7200), 60, 4))
+        .hasMessageContaining("upcoming bookings");
+    when(clock.instant()).thenReturn(START.plusSeconds(3600));
+    service.create(OTHER, null, START.plusSeconds(7200), 60, 4);
+  }
+
+  @Test
+  void parallelRequestsForDifferentCourtsCannotPassTheLimit() throws Exception {
+    book(7);
+    var gate = new CountDownLatch(1);
+    var executor = Executors.newFixedThreadPool(2);
+    try {
+      var requests = new ArrayList<Future<Boolean>>();
+      for (var request :
+          Map.of(COURT, START.plusSeconds(7200), OTHER, START.plusSeconds(14400)).entrySet())
+        requests.add(
+            executor.submit(
+                () -> {
+                  gate.await();
+                  try {
+                    service.create(request.getKey(), null, request.getValue(), 60, 4);
+                    return true;
+                  } catch (ApiException ex) {
+                    assertThat(ex).hasMessageContaining("upcoming bookings");
+                    return false;
+                  }
+                }));
+      gate.countDown();
+      assertThat(
+              List.of(
+                  requests.get(0).get(15, TimeUnit.SECONDS),
+                  requests.get(1).get(15, TimeUnit.SECONDS)))
+          .containsExactlyInAnyOrder(true, false);
+      assertThat(bookings.count()).isEqualTo(8);
+    } finally {
+      gate.countDown();
       executor.shutdownNow();
     }
   }

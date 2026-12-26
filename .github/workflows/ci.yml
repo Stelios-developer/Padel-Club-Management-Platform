@@ -168,6 +168,8 @@ jobs:
         run: node --test scripts/e2e/*.test.mjs
       - uses: ./.github/actions/maven-image-cache
       - name: Start real stack
+        # The suite books many games with one member.
+        env: { BOOKING_MAX_UPCOMING: "50" }
         run: docker compose --env-file .env.example -p padel-e2e up -d --build --wait --wait-timeout 480
       - name: OIDC, PostgreSQL, RabbitMQ and SMTP integration / recovery tests
         run: node scripts/e2e/e2e.mjs --resilience

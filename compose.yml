@@ -152,7 +152,12 @@ services:
     <<: *app
     build: { context: ., args: { SERVICE: booking-service } }
     image: padel/booking-service:local
-    environment: { <<: *environment, OTEL_SERVICE_NAME: booking-service }
+    environment:
+      {
+        <<: *environment,
+        OTEL_SERVICE_NAME: booking-service,
+        BOOKING_MAX_UPCOMING: "${BOOKING_MAX_UPCOMING:-8}",
+      }
   access-service:
     <<: *app
     build: { context: ., args: { SERVICE: access-service } }

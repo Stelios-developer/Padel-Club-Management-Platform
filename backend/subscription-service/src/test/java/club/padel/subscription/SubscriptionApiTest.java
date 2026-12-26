@@ -79,6 +79,70 @@ class SubscriptionApiTest {
     assertThat(outbox.count()).isEqualTo(1);
   }
 
+  int activate(UUID member, String plan, String startsOn) throws Exception {
+    return mvc.perform(
+            post("/api/subscriptions")
+                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_STAFF")))
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .contentType("application/json")
+                .content(
+                    "{\"memberId\":\""
+                        + member
+                        + "\",\"plan\":\""
+                        + plan
+                        + "\",\"startsOn\":\""
+                        + startsOn
+                        + "\"}"))
+        .andReturn()
+        .getResponse()
+        .getStatus();
+  }
+
+  @Test
+  void secondSubscriptionForTheSameDatesIsRefusedWithoutPaymentOrEvent() throws Exception {
+    assertThat(activate(id, "MONTHLY", "2026-10-01")).isEqualTo(200);
+    // Same dates, partly inside, last covered day, and around the existing one.
+    assertThat(activate(id, "MONTHLY", "2026-10-01")).isEqualTo(409);
+    assertThat(activate(id, "MONTHLY", "2026-09-15")).isEqualTo(409);
+    assertThat(activate(id, "MONTHLY", "2026-10-31")).isEqualTo(409);
+    assertThat(activate(id, "QUARTERLY", "2026-09-01")).isEqualTo(409);
+    assertThat(repository.count()).isEqualTo(1);
+    assertThat(outbox.count()).isEqualTo(1);
+    mvc.perform(
+            post("/api/subscriptions")
+                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN")))
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .contentType("application/json")
+                .content(
+                    "{\"memberId\":\""
+                        + id
+                        + "\",\"plan\":\"ANNUAL\",\"startsOn\":\"2026-10-10\"}"))
+        .andExpect(
+            jsonPath("$.detail")
+                .value(
+                    "This member already has a subscription from 2026-10-01 to 2026-10-31. Choose"
+                        + " dates outside it."));
+  }
+
+  @Test
+  void renewalAnotherMemberAndReplacementOfACancelledSubscriptionAreAllowed() throws Exception {
+    var other = UUID.randomUUID();
+    when(members.get(other))
+        .thenReturn(new MemberView(other, "bob", "Bob", "bob@example.com", "456", true));
+    assertThat(activate(id, "MONTHLY", "2026-10-01")).isEqualTo(200);
+    assertThat(activate(id, "MONTHLY", "2026-11-01")).isEqualTo(200);
+    assertThat(activate(id, "MONTHLY", "2026-09-01")).isEqualTo(200);
+    assertThat(activate(other, "MONTHLY", "2026-10-01")).isEqualTo(200);
+    var october = repository.overlapping(id, LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31));
+    assertThat(october).hasSize(1);
+    mvc.perform(
+            delete("/api/subscriptions/" + october.getFirst().id)
+                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_STAFF"))))
+        .andExpect(status().isOk());
+    assertThat(activate(id, "MONTHLY", "2026-10-01")).isEqualTo(200);
+    assertThat(repository.count()).isEqualTo(5);
+  }
+
   @Test
   void eligibilityHonorsStartAndEndAndCancellation() throws Exception {
     var subscription =

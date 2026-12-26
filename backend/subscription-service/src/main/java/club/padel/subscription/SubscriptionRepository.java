@@ -11,4 +11,9 @@ public interface SubscriptionRepository extends JpaRepository<Subscription, UUID
       "select s from Subscription s where s.memberId=:memberId and s.status='ACTIVE' and s.startsOn"
           + " <= :date and s.endsOn >= :date order by s.endsOn desc")
   List<Subscription> eligible(UUID memberId, LocalDate date);
+
+  @Query(
+      "select s from Subscription s where s.memberId=:memberId and s.status='ACTIVE' and s.startsOn"
+          + " <= :end and s.endsOn >= :start order by s.startsOn")
+  List<Subscription> overlapping(UUID memberId, LocalDate start, LocalDate end);
 }

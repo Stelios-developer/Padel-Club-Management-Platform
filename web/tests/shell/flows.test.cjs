@@ -95,6 +95,85 @@ test("staff can grant subscriptions and cancelled subscriptions deny booking", a
     /ενεργή συνδρομή/,
   );
 });
+test("a member cannot have two subscriptions for the same dates", async () => {
+  demo.resetDemo();
+  demo.demoRole(true);
+  const activate = (startsOn, plan = "MONTHLY") =>
+    demo.demoRequest("/api/subscriptions", {
+      method: "POST",
+      body: { memberId: "demo-other", plan, startsOn },
+    });
+  const first = await activate("2026-10-01");
+  assert.equal(first.endsOn, "2026-10-31");
+  for (const startsOn of ["2026-10-01", "2026-09-15", "2026-10-31"])
+    await assert.rejects(activate(startsOn), /έχει ήδη συνδρομή/);
+  await assert.rejects(activate("2026-09-01", "ANNUAL"), /έχει ήδη συνδρομή/);
+  assert.equal((await activate("2026-11-01")).startsOn, "2026-11-01");
+  await demo.demoRequest("/api/subscriptions/" + first.id, {
+    method: "DELETE",
+  });
+  assert.equal((await activate("2026-10-01")).status, "ACTIVE");
+});
+test("a member may hold eight upcoming bookings and reception may go beyond", async () => {
+  demo.resetDemo();
+  demo.demoRole(false);
+  const court = (await demo.demoRequest("/api/courts"))[1];
+  const book = (day) =>
+    demo.demoRequest("/api/bookings", {
+      method: "POST",
+      body: {
+        courtId: court.id,
+        startsAt: utils.athensInstant(
+          utils.addDays(utils.today(), day),
+          "08:00",
+        ),
+        durationMinutes: 60,
+        players: 4,
+      },
+    });
+  // The demo already starts with one booking.
+  const made = [];
+  for (let day = 2; day <= 8; day++) made.push(await book(day));
+  await assert.rejects(book(9), /έως 8 επερχόμενες/);
+  await demo.demoRequest("/api/bookings/" + made[0].id, { method: "DELETE" });
+  await book(9);
+  await assert.rejects(book(10), /έως 8 επερχόμενες/);
+  demo.demoRole(true);
+  await book(10);
+});
+test("closing a court with upcoming bookings asks first, then cancels them", async () => {
+  demo.resetDemo();
+  demo.demoRole(true);
+  const booking = await demo.demoRequest("/api/bookings/demo-booking");
+  const close = (extra = {}) =>
+    demo.demoRequest("/api/courts/" + booking.courtId, {
+      method: "PATCH",
+      body: { enabled: false, hourlyPriceCents: 2400, ...extra },
+    });
+  const court = async () =>
+    (await demo.demoRequest("/api/courts")).find(
+      (c) => c.id === booking.courtId,
+    );
+  await assert.rejects(
+    close(),
+    (error) =>
+      error.status === 409 && /1 επερχόμενη κράτηση/.test(error.message),
+  );
+  assert.equal((await court()).enabled, true);
+  const before = (await demo.demoRequest("/api/notifications")).length;
+  await close({ cancelBookings: true });
+  assert.equal((await court()).enabled, false);
+  assert.equal("cancelBookings" in (await court()), false);
+  assert.equal(
+    (await demo.demoRequest("/api/bookings/demo-booking")).status,
+    "CANCELLED",
+  );
+  assert.equal(
+    (await demo.demoRequest("/api/notifications")).length,
+    before + 1,
+  );
+  await close();
+});
 test("disabled members and courts cannot be booked", async () => {
   demo.resetDemo();
   demo.demoRole(true);
@@ -107,7 +186,7 @@ test("disabled members and courts cannot be booked", async () => {
     };
   await demo.demoRequest("/api/courts/" + court.id, {
     method: "PATCH",
-    body: { enabled: false, hourlyPriceCents: 2400 },
+    body: { enabled: false, hourlyPriceCents: 2400, cancelBookings: true },
   });
   await assert.rejects(
     demo.demoRequest("/api/bookings", { method: "POST", body }),

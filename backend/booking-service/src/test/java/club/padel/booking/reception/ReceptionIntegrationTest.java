@@ -100,6 +100,69 @@ class ReceptionIntegrationTest {
         court, start, b.courtId(), b.startsAt(), b.endsAt(), "Requested at reception");
   }
 
+  org.springframework.test.web.servlet.ResultActions court(String role, String body)
+      throws Exception {
+    return mvc.perform(
+        patch("/api/courts/" + COURT)
+            .with(
+                jwt()
+                    .authorities(
+                        new org.springframework.security.core.authority.SimpleGrantedAuthority(
+                            role)))
+            .contentType("application/json")
+            .content(body));
+  }
+
+  static final String CLOSE = "{\"enabled\":false,\"hourlyPriceCents\":2400}",
+      CLOSE_AND_CANCEL = "{\"enabled\":false,\"hourlyPriceCents\":2400,\"cancelBookings\":true}";
+
+  @Test
+  void closingACourtWithUpcomingBookingsNeedsAnExplicitChoice() throws Exception {
+    var b = game();
+    court("ROLE_USER", CLOSE_AND_CANCEL).andExpect(status().isForbidden());
+    court("ROLE_STAFF", CLOSE)
+        .andExpect(status().isConflict())
+        .andExpect(
+            jsonPath("$.detail")
+                .value(
+                    "This court has 1 upcoming bookings. Closing it cancels them and notifies the"
+                        + " players."));
+    assertThat(courts.findById(COURT).orElseThrow().enabled).isTrue();
+    assertThat(bookings.findById(b.id()).orElseThrow().status).isEqualTo("CONFIRMED");
+    // Changing only the price never touches the bookings.
+    court("ROLE_STAFF", CLOSE_AND_CANCEL.replace("false", "true")).andExpect(status().isOk());
+    assertThat(bookings.findById(b.id()).orElseThrow().status).isEqualTo("CONFIRMED");
+  }
+
+  @Test
+  void closingACourtCancelsItsUpcomingBookingsAndNotifiesEveryPlayer() throws Exception {
+    var started = game();
+    var upcoming = booking.create(COURT, alice.id(), START.plusSeconds(86400), 90, 4);
+    var elsewhere = booking.create(OTHER, alice.id(), START.plusSeconds(2 * 86400), 90, 4);
+    accept(upcoming);
+    outbox.deleteAll();
+    when(clock.instant()).thenReturn(START.plusSeconds(600));
+    court("ROLE_STAFF", CLOSE_AND_CANCEL)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.enabled").value(false));
+    assertThat(bookings.findById(upcoming.id()).orElseThrow().status).isEqualTo("CANCELLED");
+    // The game being played and the other court stay as they are.
+    assertThat(bookings.findById(started.id()).orElseThrow().status).isEqualTo("CONFIRMED");
+    assertThat(bookings.findById(elsewhere.id()).orElseThrow().status).isEqualTo("CONFIRMED");
+    assertThat(players.findByBookingIdOrderByPlayerName(upcoming.id()))
+        .hasSize(2)
+        .allSatisfy(p -> assertThat(p.status).isEqualTo("CANCELLED"));
+    assertThat(outbox.findAll().stream().map(e -> e.routingKey).toList())
+        .containsExactlyInAnyOrder("booking.cancelled", "game.cancelled");
+    var change = reception.history(upcoming.id(), 0).getFirst();
+    assertThat(change.action()).isEqualTo("BOOKING_CANCELLED");
+    assertThat(change.reason()).isEqualTo("Κλείσιμο γηπέδου");
+    assertThat(change.actorName()).isEqualTo("Reception Desk");
+    // Nothing is left to cancel, so saving the closed court again asks nothing.
+    court("ROLE_STAFF", CLOSE).andExpect(status().isOk());
+    court("ROLE_STAFF", CLOSE.replace("false", "true")).andExpect(status().isOk());
+  }
+
   void accept(BookingView b) {
     var invitation = games.invite(b.id(), bob.id());
     when(members.me()).thenReturn(bob);

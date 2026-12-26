@@ -10,6 +10,7 @@
 | `web/src/session/auth.js`, `web/src/server-access/api.js` | OIDC/PKCE, tokens στη μνήμη και HTTP transport               |
 | `web/src/server-access/resources.js`                      | Φόρτωση πόρων, invalidation και απόρριψη παλιών απαντήσεων   |
 | `web/src/server-access/idempotency.js`                    | Mutation intents και προστασία διπλής υποβολής               |
+| `web/src/server-access/messages.js`                       | Ελληνικά μηνύματα για τις συγκρούσεις του API                |
 | `web/src/shell/application.js`                            | Σύνθεση state, πόρων, rendering και πρόσβασης στις ενέργειες |
 | `web/src/shell/state.js`, `web/src/shell/view.js`         | Κατάσταση και διατήρηση εστίασης/κύλισης                     |
 | `web/src/shell/pages.js`, `web/src/shared/components.js`  | Σελίδες, πλοήγηση και κοινά visual/dialog primitives         |

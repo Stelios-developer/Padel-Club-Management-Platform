@@ -1,4 +1,5 @@
 import { token } from "../session/auth.js?v=4";
+import { conflictMessage } from "./messages.js";
 let base = "";
 export function configureApi(config) {
   base = config.apiBase || "";
@@ -67,10 +68,8 @@ export function createApiClient({
             502: "Η υπηρεσία δεν είναι διαθέσιμη.",
             503: "Η υπηρεσία δεν είναι διαθέσιμη.",
           }[response.status] ||
-            (response.status === 409 &&
-            data.detail ===
-              "An active subscription is required on the booking date."
-              ? "Χρειάζεται ενεργή συνδρομή την ημέρα του παιχνιδιού. Δες τα προγράμματα στις Συνδρομές και ενεργοποίησέ τη στην υποδοχή."
+            (response.status === 409
+              ? conflictMessage(data.detail)
               : data.detail) ||
             "Η ενέργεια απέτυχε.",
         );

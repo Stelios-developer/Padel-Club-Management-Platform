@@ -23,10 +23,12 @@
 Σε Linux/CI ή για ξεχωριστά βήματα:
 
 ```sh
-docker compose --env-file .env.example -p padel-e2e up -d --build --wait --wait-timeout 480
+BOOKING_MAX_UPCOMING=50 docker compose --env-file .env.example -p padel-e2e up -d --build --wait --wait-timeout 480
 node scripts/e2e/e2e.mjs --resilience
 docker compose --env-file .env.example -p padel-e2e down
 ```
+
+Η σουίτα κλείνει πολλά παιχνίδια με το ίδιο μέλος, γι' αυτό το `BOOKING_MAX_UPCOMING` ανεβάζει το όριο των οκτώ επερχόμενων κρατήσεων. Το `e2e.ps1` το ορίζει μόνο του.
 
 Το `node scripts/e2e/e2e.mjs` χωρίς `--resilience` εκτελεί τις λειτουργικές δοκιμές χωρίς διακοπές/restarts. Το script υποστηρίζει αποκλειστικά το `padel-e2e`, τις τοπικές διευθύνσεις και τα development credentials του `.env.example`. Δεν προορίζεται για εκτέλεση σε production.
 

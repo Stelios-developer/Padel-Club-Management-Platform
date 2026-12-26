@@ -1,5 +1,6 @@
 package club.padel.booking.availability;
 
+import club.padel.booking.bookings.BookingService;
 import club.padel.booking.courts.Court;
 import club.padel.booking.courts.CourtRepository;
 import club.padel.booking.schedule.BookingRepository;
@@ -23,22 +24,28 @@ public class CourtController {
   private final BookingRules rules;
   private final Clock clock;
   private final WaitlistService waitlist;
+  private final BookingService service;
 
   public CourtController(
       CourtRepository courts,
       BookingRepository bookings,
       BookingRules rules,
       Clock clock,
-      WaitlistService waitlist) {
+      WaitlistService waitlist,
+      BookingService service) {
     this.courts = courts;
     this.bookings = bookings;
     this.rules = rules;
     this.clock = clock;
     this.waitlist = waitlist;
+    this.service = service;
   }
 
+  /** cancelBookings is needed only to close a court that still has upcoming bookings. */
   public record CourtSettings(
-      @NotNull Boolean enabled, @Min(100) @Max(100000) int hourlyPriceCents) {}
+      @NotNull Boolean enabled,
+      @Min(100) @Max(100000) int hourlyPriceCents,
+      Boolean cancelBookings) {}
 
   public record Slot(
       UUID courtId, Instant startsAt, Instant endsAt, boolean available, int priceCents) {}
@@ -52,6 +59,7 @@ public class CourtController {
   @PreAuthorize("hasAnyRole('ADMIN','STAFF')")
   @Transactional
   public Court update(@PathVariable UUID id, @Valid @RequestBody CourtSettings request) {
+    if (!request.enabled()) service.closeCourt(id, Boolean.TRUE.equals(request.cancelBookings()));
     var court = courts.lock(id).orElseThrow(() -> ApiException.missing("Court not found."));
     court.enabled = request.enabled();
     court.hourlyPriceCents = request.hourlyPriceCents();

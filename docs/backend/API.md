@@ -57,6 +57,8 @@ Examples:
 
 // PATCH /api/courts/{id}
 {"enabled":true,"hourlyPriceCents":2400}
+// Close a court that has upcoming bookings
+{"enabled":false,"hourlyPriceCents":2400,"cancelBookings":true}
 
 // PATCH /api/members/{id}/enabled
 {"enabled":false}
@@ -68,6 +70,12 @@ Examples:
 Staff can supply `memberId` when creating a booking for another member. Members cannot use it to bypass ownership. Store/send booking timestamps as ISO 8601 instants; the UI converts Athens local slots, including DST. Money is stored in integer euro cents.
 
 The organizer counts as an accepted player. Pending invitations reserve capacity but enter a player's calendar only on acceptance. Acceptance/join requires an enabled member, a subscription valid on the game date and no overlapping accepted participation. Game row locks serialize capacity changes; PostgreSQL also protects the player schedule. Repeated joins/answers are no-ops once acknowledged. Guests cannot cancel the organizer's booking. Accepted withdrawals close two hours before play except for staff. Cancelling a booking cancels every participation and releases its schedule.
+
+A member can have one active subscription for each day. An activation that overlaps another active subscription returns 409 with the dates of the existing one; a renewal starts the day after it ends. In PostgreSQL a trigger repeats the check, one member at a time, so two receptionists cannot both record a payment for the same dates. Overlaps recorded before this rule stay in place until reception cancels them.
+
+A member can hold up to eight upcoming CONFIRMED bookings as organizer; the ninth returns 409. A weekly series counts one booking per week. Reception may book beyond the limit. Set `BOOKING_MAX_UPCOMING` to change it.
+
+Closing a court that still has upcoming bookings returns 409 with their number. Repeating the request with `cancelBookings:true` closes the court, cancels those bookings, frees their players, records the change in each history and notifies the organizer and every player. A game that has already started is not affected.
 
 Series responses are `{id,bookings:[...]}`. Local Athens time is preserved across DST. Each date must pass the normal 30-day window and eligibility rules; one failure rolls back all bookings, events and the idempotency claim. Publish/invite/cancel affects one game, not the entire series.
 

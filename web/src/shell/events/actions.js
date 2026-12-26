@@ -180,7 +180,7 @@ export function bindActionEvents({
         const c = state.courts.find((c) => c.id === id);
         open(
           dialogHead(e(c.name), "COURT SETTINGS") +
-            `<form id="court-form"><input name="id" type="hidden" value="${e(id)}"><label>Χρέωση ανά ώρα (€)<input name="price" type="number" required min="1" max="1000" step="0.01" value="${c.hourlyPriceCents / 100}"></label><label>Λειτουργία<select name="enabled"><option value="true" ${c.enabled ? "selected" : ""}>Ανοιχτό για κρατήσεις</option><option value="false" ${!c.enabled ? "selected" : ""}>Εκτός λειτουργίας</option></select></label><p class="fine-print">Οι ήδη επιβεβαιωμένες κρατήσεις διατηρούνται. Για συντήρηση, ακύρωσέ τες από το πρόγραμμα κρατήσεων.</p><button class="button primary" type="submit">Αποθήκευση</button></form>`,
+            `<form id="court-form"><input name="id" type="hidden" value="${e(id)}"><label>Χρέωση ανά ώρα (€)<input name="price" type="number" required min="1" max="1000" step="0.01" value="${c.hourlyPriceCents / 100}"></label><label>Λειτουργία<select name="enabled"><option value="true" ${c.enabled ? "selected" : ""}>Ανοιχτό για κρατήσεις</option><option value="false" ${!c.enabled ? "selected" : ""}>Εκτός λειτουργίας</option></select></label><p class="fine-print">Αν το γήπεδο κλείσει ενώ έχει επερχόμενες κρατήσεις, θα σου ζητηθεί επιβεβαίωση για την ακύρωσή τους.</p><button class="button primary" type="submit">Αποθήκευση</button></form>`,
         );
       } else if (action === "member-subscriptions")
         await memberSubscriptions(id);

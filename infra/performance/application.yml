@@ -19,6 +19,9 @@ spring:
 padel:
   events:
     publish-enabled: false
+  bookings:
+    # The write workload books with a single synthetic member.
+    max-upcoming: 1000
 management:
   health:
     rabbit:
