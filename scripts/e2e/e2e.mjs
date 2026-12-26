@@ -1753,130 +1753,144 @@ try {
         180000,
       );
     });
-  await test("Reception changes the opening hours; members cannot", async () => {
-    const usual = { opens: "08:00", closes: "23:00" },
-      put = (identity, body) => api(identity, "/api/courts/hours", "PUT", body);
-    assert.deepEqual((await api(member, "/api/courts/hours")).data, usual);
-    assert.equal((await put(member, usual)).status, 403);
-    try {
-      const changed = await put(admin, { opens: "07:30", closes: "12:00" });
-      assert.equal(changed.status, 200, JSON.stringify(changed.data));
-      const slots = await api(
-        member,
-        `/api/courts/${court.id}/availability?date=${addDays(today(), 6)}&durationMinutes=60`,
-      );
+  // The Kubernetes target runs the pinned release, which predates these settings.
+  if (!kubernetes) {
+    await test("Reception changes the opening hours; members cannot", async () => {
+      const usual = { opens: "08:00", closes: "23:00" },
+        put = (identity, body) =>
+          api(identity, "/api/courts/hours", "PUT", body);
+      assert.deepEqual((await api(member, "/api/courts/hours")).data, usual);
+      assert.equal((await put(member, usual)).status, 403);
+      try {
+        const changed = await put(admin, { opens: "07:30", closes: "12:00" });
+        assert.equal(changed.status, 200, JSON.stringify(changed.data));
+        const slots = await api(
+          member,
+          `/api/courts/${court.id}/availability?date=${addDays(today(), 6)}&durationMinutes=60`,
+        );
+        assert.equal(
+          slots.data[0].startsAt,
+          athensInstant(addDays(today(), 6), "07:30").replace(".000Z", "Z"),
+        );
+        assert.equal(slots.data.length, 8);
+        assert.equal(
+          (await api(member, "/api/bookings", "POST", bookingRequest("13:00")))
+            .status,
+          400,
+        );
+      } finally {
+        assert.equal((await put(admin, usual)).status, 200);
+      }
+    });
+    await test("Reception changes a plan price; the paid subscription keeps its amount", async () => {
+      const path = `/api/subscriptions/plans/${subscription.plan}`,
+        price = async () =>
+          (await api(member, "/api/subscriptions/plans")).data.find(
+            (p) => p.code === subscription.plan,
+          ).priceCents,
+        usual = await price();
       assert.equal(
-        slots.data[0].startsAt,
-        athensInstant(addDays(today(), 6), "07:30").replace(".000Z", "Z"),
+        (await api(member, path, "PATCH", { priceCents: 100 })).status,
+        403,
       );
-      assert.equal(slots.data.length, 8);
+      try {
+        assert.equal(
+          (await api(admin, path, "PATCH", { priceCents: usual + 500 })).status,
+          200,
+        );
+        assert.equal(await price(), usual + 500);
+        assert.equal(
+          (
+            await api(member, `/api/subscriptions?memberId=${profile.id}`)
+          ).data.find((s) => s.id === subscription.id).paidCents,
+          subscription.paidCents,
+        );
+      } finally {
+        assert.equal(
+          (await api(admin, path, "PATCH", { priceCents: usual })).status,
+          200,
+        );
+      }
+    });
+  }
+  await test(
+    kubernetes
+      ? "Cancelled subscription blocks further bookings"
+      : "Cancelled subscription cancels its upcoming bookings and blocks new ones",
+    async () => {
+      let upcoming;
+      if (!kubernetes) {
+        upcoming = await api(member, "/api/bookings", "POST", {
+          ...bookingRequest(),
+          startsAt: athensInstant(addDays(today(), 6), "09:00"),
+        });
+        assert.equal(upcoming.status, 200, JSON.stringify(upcoming.data));
+        bookings.push(upcoming.data.id);
+        // A game that has started is over the line: only its entry check changes.
+        await sql(
+          "padel_bookings",
+          `UPDATE bookings SET starts_at=now()-interval '5 minutes', ends_at=now()+interval '55 minutes' WHERE id='${liveBooking.id}';`,
+        );
+      }
       assert.equal(
-        (await api(member, "/api/bookings", "POST", bookingRequest("13:00")))
+        (await api(admin, `/api/subscriptions/${subscription.id}`, "DELETE"))
           .status,
-        400,
-      );
-    } finally {
-      assert.equal((await put(admin, usual)).status, 200);
-    }
-  });
-  await test("Reception changes a plan price; the paid subscription keeps its amount", async () => {
-    const path = `/api/subscriptions/plans/${subscription.plan}`,
-      price = async () =>
-        (await api(member, "/api/subscriptions/plans")).data.find(
-          (p) => p.code === subscription.plan,
-        ).priceCents,
-      usual = await price();
-    assert.equal(
-      (await api(member, path, "PATCH", { priceCents: 100 })).status,
-      403,
-    );
-    try {
-      assert.equal(
-        (await api(admin, path, "PATCH", { priceCents: usual + 500 })).status,
         200,
       );
-      assert.equal(await price(), usual + 500);
+      if (!kubernetes) {
+        await until(
+          async () =>
+            (await api(admin, `/api/bookings/${upcoming.data.id}`)).data
+              .status === "CANCELLED",
+          "Upcoming booking cancelled through RabbitMQ",
+        );
+        const history = await api(
+          admin,
+          `/api/bookings/${upcoming.data.id}/history`,
+        );
+        assert.equal(history.data[0].reason, "Ακύρωση συνδρομής");
+        assert.equal(
+          (await api(admin, `/api/bookings/${liveBooking.id}`)).data.status,
+          "CONFIRMED",
+        );
+      }
+      assert.equal(
+        (
+          await api(
+            member,
+            `/api/subscriptions/eligibility/${profile.id}?date=${date}`,
+          )
+        ).data.eligible,
+        false,
+      );
+      assert.equal(
+        (await api(member, "/api/bookings", "POST", bookingRequest("19:00")))
+          .status,
+        409,
+      );
+      const denied = await api(admin, "/api/access/validate", "POST", {
+        bookingId: liveBooking.id,
+      });
+      assert.equal(denied.status, 200, JSON.stringify(denied.data));
+      assert.equal(denied.data.reason, "NO_ACTIVE_SUBSCRIPTION");
+      const replay = await api(
+        admin,
+        "/api/subscriptions",
+        "POST",
+        subscriptionBody,
+        "el-GR",
+        subscriptionKey,
+      );
+      assert.equal(replay.status, 200);
+      assert.deepEqual(replay.data, subscription);
       assert.equal(
         (
           await api(member, `/api/subscriptions?memberId=${profile.id}`)
-        ).data.find((s) => s.id === subscription.id).paidCents,
-        subscription.paidCents,
-      );
-    } finally {
-      assert.equal(
-        (await api(admin, path, "PATCH", { priceCents: usual })).status,
-        200,
-      );
-    }
-  });
-  await test("Cancelled subscription cancels its upcoming bookings and blocks new ones", async () => {
-    const upcoming = await api(member, "/api/bookings", "POST", {
-      ...bookingRequest(),
-      startsAt: athensInstant(addDays(today(), 6), "09:00"),
-    });
-    assert.equal(upcoming.status, 200, JSON.stringify(upcoming.data));
-    bookings.push(upcoming.data.id);
-    // A game that has started is over the line: only its entry check changes.
-    await sql(
-      "padel_bookings",
-      `UPDATE bookings SET starts_at=now()-interval '5 minutes', ends_at=now()+interval '55 minutes' WHERE id='${liveBooking.id}';`,
-    );
-    assert.equal(
-      (await api(admin, `/api/subscriptions/${subscription.id}`, "DELETE"))
-        .status,
-      200,
-    );
-    await until(
-      async () =>
-        (await api(admin, `/api/bookings/${upcoming.data.id}`)).data.status ===
+        ).data.find((s) => s.id === subscription.id).status,
         "CANCELLED",
-      "Upcoming booking cancelled through RabbitMQ",
-    );
-    const history = await api(
-      admin,
-      `/api/bookings/${upcoming.data.id}/history`,
-    );
-    assert.equal(history.data[0].reason, "Ακύρωση συνδρομής");
-    assert.equal(
-      (await api(admin, `/api/bookings/${liveBooking.id}`)).data.status,
-      "CONFIRMED",
-    );
-    assert.equal(
-      (
-        await api(
-          member,
-          `/api/subscriptions/eligibility/${profile.id}?date=${date}`,
-        )
-      ).data.eligible,
-      false,
-    );
-    assert.equal(
-      (await api(member, "/api/bookings", "POST", bookingRequest("19:00")))
-        .status,
-      409,
-    );
-    const denied = await api(admin, "/api/access/validate", "POST", {
-      bookingId: liveBooking.id,
-    });
-    assert.equal(denied.status, 200, JSON.stringify(denied.data));
-    assert.equal(denied.data.reason, "NO_ACTIVE_SUBSCRIPTION");
-    const replay = await api(
-      admin,
-      "/api/subscriptions",
-      "POST",
-      subscriptionBody,
-      "el-GR",
-      subscriptionKey,
-    );
-    assert.equal(replay.status, 200);
-    assert.deepEqual(replay.data, subscription);
-    assert.equal(
-      (
-        await api(member, `/api/subscriptions?memberId=${profile.id}`)
-      ).data.find((s) => s.id === subscription.id).status,
-      "CANCELLED",
-    );
-  });
+      );
+    },
+  );
 } catch (error) {
   console.error("E2E stopped:", error.message);
   process.exitCode = 1;
