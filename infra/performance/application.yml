@@ -16,6 +16,9 @@ spring:
             url: http://subscription-service:8080
   rabbitmq:
     dynamic: false
+    listener:
+      simple:
+        auto-startup: false
 padel:
   events:
     publish-enabled: false

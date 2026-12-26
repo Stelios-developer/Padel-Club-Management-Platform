@@ -14,11 +14,14 @@ Base URL: `http://localhost:8080`. All `/api/**` endpoints require a Keycloak be
 | GET    | `/api/players?query=Alex`                                          | Enabled player names/IDs only; literal name search, 2–120 characters, maximum 20 results                                              |
 | GET    | `/api/players/{id}`                                                | Minimal player ID/name/enabled state, no contact details or auth subject                                                              |
 | GET    | `/api/subscriptions/plans`                                         | Subscription prices and duration                                                                                                      |
+| PATCH  | `/api/subscriptions/plans/{code}`                                  | Staff; body `{priceCents}`, for new subscriptions only                                                                                |
 | GET    | `/api/subscriptions?memberId={id}`                                 | Owner or staff; defaults to own member                                                                                                |
 | POST   | `/api/subscriptions`                                               | Staff; records an already paid subscription                                                                                           |
-| DELETE | `/api/subscriptions/{id}`                                          | Staff; soft cancellation                                                                                                              |
+| DELETE | `/api/subscriptions/{id}`                                          | Staff; soft cancellation, also of upcoming bookings unless `?keepBookings=true`                                                       |
 | GET    | `/api/subscriptions/eligibility/{memberId}?date=2026-10-01`        | Owner/staff, inclusive validity dates                                                                                                 |
 | GET    | `/api/courts`                                                      | Court catalog                                                                                                                         |
+| GET    | `/api/courts/hours`                                                | Opening hours, `{opens,closes}` as HH:mm in Europe/Athens                                                                             |
+| PUT    | `/api/courts/hours`                                                | Staff; body `{opens,closes}`, on the half hour; the answer adds `bookingsOutside`                                                     |
 | PATCH  | `/api/courts/{id}`                                                 | Staff; enabled state and hourly price                                                                                                 |
 | GET    | `/api/courts/{id}/availability?date=2026-10-01&durationMinutes=90` | Court slots; no other members' personal details                                                                                       |
 | GET    | `/api/bookings?from=2026-10-01&to=2026-10-31`                      | Own bookings and accepted participations; staff see all. Inclusive dates, maximum 90-day difference                                   |
@@ -52,6 +55,12 @@ Examples:
 // POST /api/subscriptions (staff, after payment at reception)
 {"memberId":"UUID_FROM_MEMBER_PROFILE","plan":"QUARTERLY","startsOn":"2026-10-01"}
 
+// PATCH /api/subscriptions/plans/{code}
+{"priceCents":5500}
+
+// PUT /api/courts/hours
+{"opens":"07:30","closes":"22:00"}
+
 // POST /api/bookings (18:00 Europe/Athens in summer time)
 {"courtId":"11111111-1111-1111-1111-111111111111","startsAt":"2026-10-01T15:00:00Z","durationMinutes":90,"players":4}
 
@@ -71,7 +80,9 @@ Staff can supply `memberId` when creating a booking for another member. Members 
 
 The organizer counts as an accepted player. Pending invitations reserve capacity but enter a player's calendar only on acceptance. Acceptance/join requires an enabled member, a subscription valid on the game date and no overlapping accepted participation. Game row locks serialize capacity changes; PostgreSQL also protects the player schedule. Repeated joins/answers are no-ops once acknowledged. Guests cannot cancel the organizer's booking. Accepted withdrawals close two hours before play except for staff. Cancelling a booking cancels every participation and releases its schedule.
 
-A member can have one active subscription for each day. An activation that overlaps another active subscription returns 409 with the dates of the existing one; a renewal starts the day after it ends. In PostgreSQL a trigger repeats the check, one member at a time, so two receptionists cannot both record a payment for the same dates. Overlaps recorded before this rule stay in place until reception cancels them.
+A member can have one active subscription for each day. An activation that overlaps another active subscription returns 409 with the dates of the existing one; a renewal starts the day after it ends. In PostgreSQL a trigger repeats the check, one member at a time, so two receptionists cannot both record a payment for the same dates. Overlaps recorded before this rule stay in place until reception cancels them. An activation may send `priceCents`, the price reception was shown; if the plan price has changed since, it returns 409 and records nothing.
+
+Cancelling a subscription publishes `subscription.cancelled` with the dates that lost their cover. The booking service then cancels the member's upcoming bookings on those dates and frees the member's place in other players' games. This happens shortly after the response, so a booking may read `CONFIRMED` for a few seconds. With `keepBookings=true` the bookings stay. Changing the opening hours never cancels a booking: `bookingsOutside` counts the upcoming ones that no longer fit.
 
 A member can hold up to eight upcoming CONFIRMED bookings as organizer; the ninth returns 409. A weekly series counts one booking per week. Reception may book beyond the limit. Set `BOOKING_MAX_UPCOMING` to change it.
 

@@ -174,6 +174,126 @@ test("closing a court with a booking asks before cancelling it", async ({
   await expect(page.getByRole("main")).toContainText("Ακυρώθηκε");
 });
 
+const tab = (page, name) =>
+  page.getByRole("navigation").getByRole("button", { name }).click();
+test("cancelling a subscription says what happens to the bookings", async ({
+  page,
+}) => {
+  await staff(page);
+  const cancel = async (keep) => {
+    await tab(page, "Μέλη");
+    await page
+      .getByRole("row")
+      .filter({ hasText: "Αλέξανδρος Παπαδόπουλος" })
+      .getByRole("button", { name: "Συνδρομές ↗" })
+      .click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("button", { name: "Ακύρωση", exact: true }).click();
+    await expect(dialog).toContainText("Τώρα έχει 1 κράτηση.");
+    if (keep)
+      await dialog
+        .getByRole("checkbox", { name: /Να μείνουν οι κρατήσεις/ })
+        .check();
+    await dialog.getByRole("button", { name: "Επιβεβαίωση ακύρωσης" }).click();
+    return dialog;
+  };
+  await expect(await cancel(true)).toContainText("Οι κρατήσεις έμειναν.");
+  await page.getByRole("button", { name: "Κλείσιμο", exact: true }).click();
+  await tab(page, /^Κρατήσεις/);
+  await expect(
+    page.getByRole("row").filter({ hasText: "18:00" }),
+  ).toContainText("Επιβεβαιώθηκε");
+  await page.getByRole("button", { name: "Επαναφορά επίδειξης" }).click();
+  await expect(await cancel(false)).toContainText("Οι κρατήσεις της");
+  await page.getByRole("button", { name: "Κλείσιμο", exact: true }).click();
+  await tab(page, /^Κρατήσεις/);
+  await expect(
+    page.getByRole("row").filter({ hasText: "18:00" }),
+  ).toContainText("Ακυρώθηκε");
+});
+
+test("reception changes the opening hours and a plan price", async ({
+  page,
+}) => {
+  await staff(page);
+  await tab(page, "Ρυθμίσεις");
+  const main = page.getByRole("main"),
+    dialog = page.getByRole("dialog");
+  await expect(main).toContainText("08:00 – 23:00");
+  await main.getByRole("button", { name: "Αλλαγή ωραρίου" }).click();
+  await dialog.getByLabel("Ώρα ανοίγματος").fill("09:00");
+  await dialog.getByLabel("Ώρα κλεισίματος").fill("19:00");
+  await dialog.getByRole("button", { name: "Αποθήκευση" }).click();
+  await expect(dialog).not.toBeVisible();
+  await expect(main).toContainText("09:00 – 19:00");
+  await expect(page.locator("#toast")).toContainText(
+    "1 κράτηση είναι έξω από το νέο ωράριο",
+  );
+  await main
+    .getByRole("button", { name: "Αλλαγή τιμής · Club Annual" })
+    .click();
+  await dialog.getByLabel("Τιμή συνδρομής (€)").fill("399.90");
+  await dialog.getByRole("button", { name: "Αποθήκευση" }).click();
+  await expect(main).toContainText("399,90");
+  await tab(page, "Γήπεδα");
+  await expect(main).toContainText("Καθημερινά 09:00 – 19:00");
+  await tab(page, "Συνδρομές");
+  await expect(main).toContainText("399,90");
+  await tab(page, /^Κρατήσεις/);
+  await page
+    .getByRole("row")
+    .filter({ hasText: "18:00" })
+    .getByRole("button", { name: "Υποδοχή / Ιστορικό" })
+    .click();
+  await dialog.getByRole("button", { name: "Μεταφορά κράτησης" }).click();
+  const time = dialog.getByLabel("Νέα ώρα");
+  await expect(time).toHaveAttribute("min", "09:00");
+  await expect(time).toHaveAttribute("max", "17:30");
+  await page.getByRole("button", { name: "Κλείσιμο", exact: true }).click();
+  await page
+    .getByRole("combobox", { name: "Ρόλος στην επίδειξη" })
+    .selectOption("member");
+  await expect(
+    page.getByRole("navigation").getByRole("button", { name: "Ρυθμίσεις" }),
+  ).toHaveCount(0);
+});
+
+test("a price that changed after the form opened is shown before paying", async ({
+  page,
+}) => {
+  await page.route(/\/auth\.js(?:\?.*)?$/, (route) =>
+    route.fulfill({
+      contentType: "text/javascript",
+      body: `import {demoUser} from '/demo/demo.js'; export const configureAuth=async()=>{}; export const callback=async()=>({...demoUser,realm_access:{roles:['ADMIN']}}); export const login=async()=>{}; export const logout=()=>{};`,
+    }),
+  );
+  await page.route(/\/api\.js(?:\?.*)?$/, (route) =>
+    route.fulfill({
+      contentType: "text/javascript",
+      body: `import {demoRequest,demoRole} from '/demo/demo.js'; demoRole(true); let price=4900; window.sent=[]; export const configureApi=()=>{}; export async function request(path,options={}) {
+      if(path==='/api/subscriptions/plans') return [{code:'MONTHLY',name:'Club Monthly',months:1,priceCents:price}];
+      if(path==='/api/subscriptions' && options.method==='POST') { window.sent.push(options.body.priceCents); if(options.body.priceCents!==5500) { price=5500; throw Object.assign(new Error('Η τιμή του προγράμματος άλλαξε. Έλεγξέ την και δοκίμασε ξανά.'),{status:409}); } }
+      return demoRequest(path,options);
+    }`,
+    }),
+  );
+  await page.goto("/");
+  await tab(page, "Μέλη");
+  await page
+    .getByRole("row")
+    .filter({ hasText: "Μαρία Κωνσταντίνου" })
+    .getByRole("button", { name: "Συνδρομές ↗" })
+    .click();
+  const dialog = page.getByRole("dialog"),
+    pay = dialog.getByRole("button", { name: "Καταχώριση πληρωμής" });
+  await pay.click();
+  await expect(dialog).toContainText("Η τιμή του προγράμματος άλλαξε.");
+  await expect(dialog.getByLabel("Πρόγραμμα")).toContainText("55,00");
+  await pay.click();
+  await expect(dialog.locator(".subscription-history")).toContainText("Ενεργή");
+  expect(await page.evaluate(() => window.sent)).toEqual([4900, 5500]);
+});
+
 test("a renewal starts after the paid period and the same dates are refused", async ({
   page,
 }) => {

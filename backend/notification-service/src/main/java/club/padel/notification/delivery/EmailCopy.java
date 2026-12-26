@@ -15,6 +15,8 @@ final class EmailCopy {
           "Καλωσήρθες στο Padel Club",
           "Subscription activated",
           "Η συνδρομή ενεργοποιήθηκε",
+          "Subscription cancelled",
+          "Η συνδρομή ακυρώθηκε",
           "Your court is booked",
           "Η κράτηση επιβεβαιώθηκε",
           "Booking cancelled",
@@ -43,7 +45,10 @@ final class EmailCopy {
                 + " · Ισχύει έως "
                 + dateOnly(match.group(2))
                 + ". Η πληρωμή καταχωρίστηκε στην υποδοχή.";
-    } else if (title.equals("Your court is booked")) {
+    } else if (title.equals("Subscription cancelled")
+        && detail.equals("Reception has cancelled your subscription."))
+      result = "Η υποδοχή ακύρωσε τη συνδρομή σου.";
+    else if (title.equals("Your court is booked")) {
       var match =
           Pattern.compile("^(.*) • (.+) • (\\d+) minutes\\. Court fee payable at reception\\.$")
               .matcher(detail);

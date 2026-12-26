@@ -19,12 +19,24 @@ public class MessagingConfiguration {
             .deadLetterRoutingKey("notifications")
             .build();
     var dlq = new Queue("padel.notifications.dead", true);
+    // Declared by every service, so that an event sent before the booking service starts waits
+    // here.
+    var bookings =
+        QueueBuilder.durable("padel.bookings")
+            .deadLetterExchange("padel.dead")
+            .deadLetterRoutingKey("bookings")
+            .build();
+    var deadBookings = new Queue("padel.bookings.dead", true);
     return new Declarables(
         exchange,
         dead,
         queue,
         dlq,
+        bookings,
+        deadBookings,
         BindingBuilder.bind(queue).to(exchange).with("#"),
-        BindingBuilder.bind(dlq).to(dead).with("notifications"));
+        BindingBuilder.bind(dlq).to(dead).with("notifications"),
+        BindingBuilder.bind(bookings).to(exchange).with("subscription.cancelled"),
+        BindingBuilder.bind(deadBookings).to(dead).with("bookings"));
   }
 }

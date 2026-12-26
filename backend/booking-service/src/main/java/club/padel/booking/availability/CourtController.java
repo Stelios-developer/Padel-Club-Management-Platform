@@ -5,6 +5,7 @@ import club.padel.booking.courts.Court;
 import club.padel.booking.courts.CourtRepository;
 import club.padel.booking.schedule.BookingRepository;
 import club.padel.booking.schedule.BookingRules;
+import club.padel.booking.schedule.ClubHoursRepository;
 import club.padel.booking.waitlist.WaitlistService;
 import club.padel.common.errors.ApiException;
 import jakarta.validation.Valid;
@@ -22,6 +23,7 @@ public class CourtController {
   private final CourtRepository courts;
   private final BookingRepository bookings;
   private final BookingRules rules;
+  private final ClubHoursRepository hours;
   private final Clock clock;
   private final WaitlistService waitlist;
   private final BookingService service;
@@ -30,12 +32,14 @@ public class CourtController {
       CourtRepository courts,
       BookingRepository bookings,
       BookingRules rules,
+      ClubHoursRepository hours,
       Clock clock,
       WaitlistService waitlist,
       BookingService service) {
     this.courts = courts;
     this.bookings = bookings;
     this.rules = rules;
+    this.hours = hours;
     this.clock = clock;
     this.waitlist = waitlist;
     this.service = service;
@@ -82,12 +86,15 @@ public class CourtController {
         bookings.occupiedWindows(
             id, dayStart, date.plusDays(1).atStartOfDay(BookingRules.ZONE).toInstant());
     List<Slot> slots = new ArrayList<>();
-    for (int minute = 8 * 60; minute + durationMinutes <= 23 * 60; minute += 30) {
+    var open = hours.current();
+    for (int minute = open.opensMinute;
+        minute + durationMinutes <= open.closesMinute;
+        minute += 30) {
       var start = date.atTime(minute / 60, minute % 60).atZone(BookingRules.ZONE).toInstant();
       var end = start.plusSeconds(durationMinutes * 60L);
       boolean available = court.enabled;
       try {
-        rules.end(start, durationMinutes);
+        rules.end(start, durationMinutes, open);
       } catch (ApiException ex) {
         available = false;
       }

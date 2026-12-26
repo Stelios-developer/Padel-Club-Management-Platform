@@ -2,6 +2,7 @@ package club.padel.booking.history;
 
 import club.padel.booking.schedule.Booking;
 import club.padel.booking.schedule.BookingPlayer;
+import club.padel.common.security.Actor;
 import club.padel.common.security.Caller;
 import java.time.*;
 import java.util.*;
@@ -57,19 +58,18 @@ public class BookingAudit {
 
   @Transactional(propagation = Propagation.MANDATORY)
   public void record(UUID bookingId, String action, Object before, Object after, String reason) {
+    record(bookingId, action, before, after, reason, Actor.of(caller));
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void record(
+      UUID bookingId, String action, Object before, Object after, String reason, Actor actor) {
     var row = new BookingChange();
     row.id = UUID.randomUUID();
     row.bookingId = bookingId;
     row.action = action;
-    row.actorSubject = Objects.requireNonNullElse(caller.subject(), "unknown");
-    var jwt = caller.jwt();
-    String name = jwt == null ? null : jwt.getClaimAsString("name");
-    if (name == null || name.isBlank())
-      name = jwt == null ? null : jwt.getClaimAsString("preferred_username");
-    row.actorName =
-        name == null || name.isBlank()
-            ? row.actorSubject
-            : name.substring(0, Math.min(name.length(), 160));
+    row.actorSubject = actor.subject();
+    row.actorName = actor.name();
     row.reason = reason == null ? "" : reason;
     row.beforeData = before == null ? null : json.writeValueAsString(before);
     row.afterData = json.writeValueAsString(after);

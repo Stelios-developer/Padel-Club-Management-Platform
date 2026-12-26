@@ -33,6 +33,8 @@ test("RabbitMQ password hash authenticates the generated credential and rejects 
       "padel.dead",
       "padel.notifications",
       "padel.notifications.dead",
+      "padel.bookings",
+      "padel.bookings.dead",
     ])
       assert.match(name, new RegExp(pattern));
     for (const name of ["amq.topic", "other.events"])

@@ -59,7 +59,7 @@ test("WCAG automated checks cover public, member, staff and booking forms", asyn
   await page
     .getByRole("combobox", { name: "Ρόλος στην επίδειξη" })
     .selectOption("staff");
-  for (const label of ["Υποδοχή", "Μέλη", "Έλεγχος εισόδου"]) {
+  for (const label of ["Υποδοχή", "Μέλη", "Έλεγχος εισόδου", "Ρυθμίσεις"]) {
     await nav(page).getByRole("button", { name: label, exact: true }).click();
     await expect(page.locator("main h1")).toBeVisible();
     await scan(`staff / ${label}`);

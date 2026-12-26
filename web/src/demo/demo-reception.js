@@ -1,6 +1,6 @@
 import { weekStart } from "../reception/reception.js";
-import { addDays, today, localDate, time } from "../shared/utils.js";
-import { playerAvailable, notifyWaitlist } from "./demo-play.js";
+import { addDays, today, localDate } from "../shared/utils.js";
+import { insideHours, playerAvailable, notifyWaitlist } from "./demo-play.js";
 const fail = (message, status = 409) => {
   const e = new Error(message);
   e.status = status;
@@ -190,12 +190,10 @@ export async function receptionRequest(
       start <= Date.now() ||
       start > Date.now() + 30 * 86400000 ||
       start % 1800000 !== 0 ||
-      localDate(body.startsAt) !== localDate(endsAt) ||
-      time(body.startsAt) < "08:00" ||
-      time(endsAt) > "23:00"
+      !insideHours(store, body.startsAt, endsAt)
     )
       fail(
-        "Επίλεξε μελλοντικό μισάωρο εντός 30 ημερών και ωρών 08:00–23:00.",
+        `Επίλεξε μελλοντικό μισάωρο εντός 30 ημερών και ωρών ${store.hours.opens}–${store.hours.closes}.`,
         400,
       );
     if (

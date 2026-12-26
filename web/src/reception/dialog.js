@@ -61,7 +61,7 @@ export function createReceptionDialogs({
     try {
       const b = await api("/api/bookings/" + id);
       if (version !== ui.memberDialogRequest || !modal.open) return;
-      open(moveForm(b, state.courts, dialogHead));
+      open(moveForm(b, state.courts, dialogHead, state.hours));
     } catch (error) {
       if (error.status === 401) {
         expireSession();

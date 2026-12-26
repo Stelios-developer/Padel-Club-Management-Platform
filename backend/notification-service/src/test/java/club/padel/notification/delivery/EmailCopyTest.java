@@ -26,6 +26,11 @@ class EmailCopyTest {
                     "Your booking on 2026-10-13T08:00+03:00[Europe/Athens] has been cancelled.")
                 .detail())
         .contains("08:00", "ακυρώθηκε");
+    assertThat(
+            EmailCopy.translate(
+                "Subscription cancelled", "Reception has cancelled your subscription."))
+        .isEqualTo(
+            new EmailCopy.Text("Η συνδρομή ακυρώθηκε", "Η υποδοχή ακύρωσε τη συνδρομή σου."));
     assertThat(EmailCopy.translate("Custom event", "Unknown detail"))
         .isEqualTo(new EmailCopy.Text("Custom event", "Unknown detail"));
   }

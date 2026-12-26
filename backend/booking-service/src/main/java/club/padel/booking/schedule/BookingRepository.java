@@ -36,6 +36,15 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
           + " b.startsAt")
   List<Booking> memberRange(UUID memberId, Instant start, Instant end);
 
+  /** Upcoming games the member organizes or has accepted a place in. */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query(
+      "select b from Booking b where b.status='CONFIRMED' and b.startsAt>:now and b.startsAt>=:start"
+          + " and b.startsAt<:end and (b.memberId=:memberId or exists (select p.id from"
+          + " BookingPlayer p where p.bookingId=b.id and p.memberId=:memberId and"
+          + " p.status='ACCEPTED')) order by b.id")
+  List<Booking> lockUpcomingOf(UUID memberId, Instant now, Instant start, Instant end);
+
   long countByMemberIdAndStatusAndStartsAtAfter(UUID memberId, String status, Instant now);
 
   @Lock(LockModeType.PESSIMISTIC_WRITE)

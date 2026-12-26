@@ -129,6 +129,21 @@ class AssistantServiceTest {
         .isEqualTo(1);
   }
 
+  @BeforeEach
+  void theClubIsOpenAtTheAskedTime() {
+    when(availability.withinHours(any(), anyString())).thenAnswer(i -> i.getArgument(0));
+  }
+
+  @Test
+  void aSearchWithoutATimeStartsWhenTheClubOpens() {
+    var asked = new AvailabilityService.Search("2026-10-03", null, 90, 4, "ANY");
+    var opening = new AvailabilityService.Search("2026-10-03", "09:30", 90, 4, "ANY");
+    when(availability.withinHours(asked, "token")).thenReturn(opening);
+    when(availability.search(opening, "token")).thenReturn(List.of());
+    assertThat(service.ask("Tomorrow", AssistantService.Mode.AVAILABILITY, "token").answer())
+        .contains("από 09:30");
+  }
+
   @Test
   void explicitAvailabilityFieldsReachOnlyTheAuthenticatedReadAdapter() {
     var plan = new AvailabilityService.Search("2026-10-03", "18:00", 90, 2, "INDOOR");

@@ -10,6 +10,7 @@ export function createState() {
     bookings: [],
     subscriptions: [],
     plans: [],
+    hours: null,
     notifications: [],
     members: [],
     audits: [],
@@ -36,12 +37,15 @@ export function createState() {
     assistantError: "",
   };
 }
+/** Resources that are one object; the others are lists. */
+export const single = ["profile", "hours", "reception"];
 export const labels = {
   profile: "Προφίλ",
   courts: "Γήπεδα",
   bookings: "Κρατήσεις",
   subscriptions: "Συνδρομές",
   plans: "Προγράμματα συνδρομής",
+  hours: "Ωράριο",
   notifications: "Ειδοποιήσεις",
   members: "Μέλη",
   audits: "Ιστορικό εισόδου",
@@ -56,6 +60,7 @@ export const resourceTabs = {
   bookings: "bookings",
   subscriptions: "subscriptions",
   plans: "subscriptions",
+  hours: "courts",
   notifications: "notifications",
   members: "members",
   audits: "access",
