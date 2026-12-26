@@ -4,7 +4,7 @@ import java.time.LocalTime;
 import java.util.*;
 import java.util.regex.Pattern;
 
-/** A small clock grammar, not inference: ambiguous clocks must never become 08:00. */
+/** A small clock grammar, not inference: ambiguous clocks must never become the opening time. */
 final class SearchTime {
   private static final Map<String, Integer> HOURS =
       Map.ofEntries(
@@ -117,7 +117,7 @@ final class SearchTime {
         ? late || MIDDAY.matcher(clocks).find()
         : late && values.iterator().next().isBefore(LocalTime.NOON))
       throw new SearchInputException(SearchInputException.Field.TIME);
-    return values.isEmpty() ? "08:00" : values.iterator().next().toString();
+    return values.isEmpty() ? null : values.iterator().next().toString();
   }
 
   private static LocalTime time(String value, int minute, String period) {

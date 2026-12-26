@@ -174,6 +174,101 @@ test("closing a court with upcoming bookings asks first, then cancels them", asy
   );
   await close();
 });
+const ask = (path, method, body) => demo.demoRequest(path, { method, body });
+const marias = (booking) => booking.memberId === "demo-other";
+async function mariaBooks(day, hour = "18:00") {
+  const [, court] = await ask("/api/courts");
+  return ask("/api/bookings", "POST", {
+    courtId: court.id,
+    memberId: "demo-other",
+    startsAt: utils.athensInstant(utils.addDays(utils.today(), day), hour),
+    durationMinutes: 90,
+    players: 4,
+  });
+}
+test("cancelling a subscription cancels its bookings unless reception keeps them", async () => {
+  demo.resetDemo();
+  demo.demoRole(true);
+  const activate = () =>
+    ask("/api/subscriptions", "POST", {
+      memberId: "demo-other",
+      plan: "MONTHLY",
+      startsOn: utils.today(),
+    });
+  const kept = await activate();
+  const game = await mariaBooks(3);
+  await ask(`/api/subscriptions/${kept.id}?keepBookings=true`, "DELETE");
+  assert.equal((await ask("/api/bookings/" + game.id)).status, "CONFIRMED");
+  const ended = await activate();
+  await ask("/api/subscriptions/" + ended.id, "DELETE");
+  assert.equal((await ask("/api/bookings/" + game.id)).status, "CANCELLED");
+  const all = await ask("/api/bookings");
+  assert.ok(
+    all.some((b) => b.memberId === "demo-member" && b.status === "CONFIRMED"),
+  );
+  assert.ok(
+    (await ask("/api/notifications")).some(
+      (n) => marias(n) && n.title === "Ακύρωση κράτησης",
+    ),
+  );
+});
+test("the opening hours decide slots and bookings, and older bookings stay", async () => {
+  demo.resetDemo();
+  demo.demoRole(true);
+  await ask("/api/subscriptions", "POST", {
+    memberId: "demo-other",
+    plan: "MONTHLY",
+    startsOn: utils.today(),
+  });
+  const game = await mariaBooks(3, "21:00");
+  const change = (opens, closes) =>
+    ask("/api/courts/hours", "PUT", { opens, closes });
+  for (const [opens, closes] of [
+    ["08:15", "23:00"],
+    ["22:00", "08:00"],
+    ["08:00", "24:00"],
+    ["08:00", "08:30"],
+  ])
+    await assert.rejects(change(opens, closes), /ανά μισάωρο/);
+  assert.deepEqual(await change("07:30", "22:00"), {
+    opens: "07:30",
+    closes: "22:00",
+    bookingsOutside: 1,
+  });
+  assert.equal((await ask("/api/bookings/" + game.id)).status, "CONFIRMED");
+  const [court] = await ask("/api/courts"),
+    slots = await ask(
+      `/api/courts/${court.id}/availability?date=${utils.addDays(utils.today(), 4)}&durationMinutes=60`,
+    );
+  assert.equal(utils.time(slots[0].startsAt), "07:30");
+  assert.equal(utils.time(slots.at(-1).endsAt), "22:00");
+  await mariaBooks(4, "07:30");
+  await assert.rejects(mariaBooks(5, "21:00"), /07:30–22:00/);
+  demo.demoRole(false);
+  await assert.rejects(change("08:00", "23:00"), /διαχειριστής/);
+});
+test("a new plan price applies to new subscriptions only", async () => {
+  demo.resetDemo();
+  demo.demoRole(true);
+  await ask("/api/subscriptions/plans/QUARTERLY", "PATCH", {
+    priceCents: 13950,
+  });
+  const sub = await ask("/api/subscriptions", "POST", {
+    memberId: "demo-other",
+    plan: "QUARTERLY",
+    startsOn: utils.today(),
+  });
+  assert.equal(sub.paidCents, 13950);
+  const [older] = await ask("/api/subscriptions?memberId=demo-member");
+  assert.equal(older.paidCents, 12900);
+  await assert.rejects(
+    ask("/api/subscriptions/plans/QUARTERLY", "PATCH", { priceCents: 0 }),
+    /τιμή/,
+  );
+  demo.resetDemo();
+  const [, quarterly] = await ask("/api/subscriptions/plans");
+  assert.equal(quarterly.priceCents, 12900);
+});
 test("disabled members and courts cannot be booked", async () => {
   demo.resetDemo();
   demo.demoRole(true);

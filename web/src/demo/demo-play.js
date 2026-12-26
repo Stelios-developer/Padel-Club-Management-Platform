@@ -10,6 +10,10 @@ const fail = (message, status = 409) => {
   error.status = status;
   throw error;
 };
+export const insideHours = (store, start, end) =>
+  localDate(start) === localDate(end) &&
+  time(start) >= store.hours.opens &&
+  time(end) <= store.hours.closes;
 export function ensurePlay(store) {
   store.roster ??= [];
   store.waitlist ??= [];
@@ -207,9 +211,7 @@ export async function playRequest(
         start <= Date.now() ||
         start > Date.now() + 30 * 86400000 ||
         start % 1800000 !== 0 ||
-        localDate(body.startsAt) !== localDate(endsAt) ||
-        time(body.startsAt) < "08:00" ||
-        time(endsAt) > "23:00"
+        !insideHours(store, body.startsAt, endsAt)
       )
         fail("Επίλεξε έγκυρη μελλοντική ώρα εντός 30 ημερών.");
       if (!eligible(me.id, localDate(body.startsAt)).eligible)

@@ -108,8 +108,16 @@ export function receptionDetails(
     `<p class="dialog-copy"><strong>${e(b.courtName)}</strong><br>${niceDate(b.startsAt)} · ${time(b.startsAt)}–${time(b.endsAt)}<br>${e(b.memberName)} · ${money(b.priceCents)} / γήπεδο ${b.status === "CANCELLED" ? badge("Ακυρώθηκε", "muted") : ""}</p><div class="match-actions">${canMove ? `<button class="button small outline" data-action="move-booking" data-id="${e(b.id)}">Μεταφορά κράτησης</button>` : ""}${b.status === "CONFIRMED" ? `<button class="button small outline" data-action="reception-access" data-id="${e(b.id)}">Έλεγχος εισόδου</button>` : ""}</div><section class="attendance-section"><h3>Παρουσίες ανά παίκτη</h3><p class="fine-print">Καταγραφή από 15 λεπτά πριν την έναρξη έως 24 ώρες μετά τη λήξη. Κάθε διόρθωση διατηρείται στο ιστορικό. Ο έλεγχος εισόδου είναι ξεχωριστός.</p>${!a.canRecord ? '<p class="attendance-closed">Η καταγραφή παρουσιών δεν είναι διαθέσιμη για αυτή την κράτηση τώρα.</p>' : ""}<div class="roster-list">${a.players.map((p) => `<div class="roster-row"><span><strong>${e(p.name)}</strong><small>${p.owner ? "Διοργανωτής" : "Παίκτης"}${p.recordedAt ? " · " + niceDate(p.recordedAt, true) + " " + time(p.recordedAt) : ""}</small></span>${badge(attendanceStatus[p.status] || p.status, p.status === "PRESENT" ? "green" : "muted")}<span class="match-actions">${["PRESENT", "ABSENT"].map((status) => `<button class="text-button" data-action="mark-attendance" data-id="${e(b.id)}" data-member="${e(p.memberId)}" data-name="${e(p.name)}" data-status="${status}" ${!a.canRecord || p.status === status ? "disabled" : ""}>${attendanceStatus[status]}</button>`).join("")}</span></div>`).join("") || '<p class="subtle">Δεν υπάρχουν επιβεβαιωμένοι συμμετέχοντες.</p>'}</div></section>${historyMarkup(history, courts, page, b.id)}`
   );
 }
-export function moveForm(b, courts, dialogHead) {
-  const minutes = (Date.parse(b.endsAt) - Date.parse(b.startsAt)) / 60000;
+function latestStart(hours, minutes) {
+  const [hour, minute] = hours.closes.split(":").map(Number),
+    latest = hour * 60 + minute - minutes;
+  return `${String(Math.floor(latest / 60)).padStart(2, "0")}:${String(latest % 60).padStart(2, "0")}`;
+}
+export function moveForm(b, courts, dialogHead, hours) {
+  const minutes = (Date.parse(b.endsAt) - Date.parse(b.startsAt)) / 60000,
+    limits = hours
+      ? ` min="${e(hours.opens)}" max="${latestStart(hours, minutes)}"`
+      : "";
   return (
     dialogHead("Μεταφορά κράτησης", "RECEPTION / MOVE") +
     `<p class="dialog-copy">Από ${e(b.courtName)} · ${niceDate(b.startsAt, true)} · ${time(b.startsAt)}–${time(b.endsAt)}<br>Διάρκεια ${minutes} λεπτά · Τρέχον σύνολο ${money(b.priceCents)}</p><form id="move-booking-form"><input name="bookingId" type="hidden" value="${e(b.id)}"><input name="expectedCourtId" type="hidden" value="${e(b.courtId)}"><input name="expectedStartsAt" type="hidden" value="${e(b.startsAt)}"><input name="expectedEndsAt" type="hidden" value="${e(b.endsAt)}"><input name="minutes" type="hidden" value="${minutes}"><label>Νέο γήπεδο<select name="courtId" id="move-court">${courts
@@ -120,6 +128,6 @@ export function moveForm(b, courts, dialogHead) {
       )
       .join(
         "",
-      )}</select></label><div class="form-row"><label>Νέα ημερομηνία<input type="date" name="date" required min="${today()}" max="${addDays(today(), 30)}" value="${localDate(b.startsAt)}"></label><label>Νέα ώρα<input type="time" name="time" required min="08:00" max="${String(Math.floor((1380 - minutes) / 60)).padStart(2, "0")}:${String((1380 - minutes) % 60).padStart(2, "0")}" step="1800" value="${time(b.startsAt)}"></label></div><label>Αιτιολογία<input name="reason" required minlength="3" maxlength="240" placeholder="π.χ. Αίτημα διοργανωτή"></label><p class="booking-summary">Νέο σύνολο: <strong id="move-price">${money(((courts.find((c) => c.id === b.courtId)?.hourlyPriceCents || 0) * minutes) / 60)}</strong> / γήπεδο</p><p class="fine-print">Η διάρκεια και οι παίκτες διατηρούνται. Η νέα χρέωση υπολογίζεται από το γήπεδο. Ελέγχονται συνδρομές και συγκρούσεις όλων των επιβεβαιωμένων παικτών. Αν αποτύχει η μεταφορά, η αρχική κράτηση παραμένει.</p><button type="submit" class="button primary">Επιβεβαίωση μεταφοράς</button></form>`
+      )}</select></label><div class="form-row"><label>Νέα ημερομηνία<input type="date" name="date" required min="${today()}" max="${addDays(today(), 30)}" value="${localDate(b.startsAt)}"></label><label>Νέα ώρα<input type="time" name="time" required${limits} step="1800" value="${time(b.startsAt)}"></label></div><label>Αιτιολογία<input name="reason" required minlength="3" maxlength="240" placeholder="π.χ. Αίτημα διοργανωτή"></label><p class="booking-summary">Νέο σύνολο: <strong id="move-price">${money(((courts.find((c) => c.id === b.courtId)?.hourlyPriceCents || 0) * minutes) / 60)}</strong> / γήπεδο</p><p class="fine-print">Η διάρκεια και οι παίκτες διατηρούνται. Η νέα χρέωση υπολογίζεται από το γήπεδο. Ελέγχονται συνδρομές και συγκρούσεις όλων των επιβεβαιωμένων παικτών. Αν αποτύχει η μεταφορά, η αρχική κράτηση παραμένει.</p><button type="submit" class="button primary">Επιβεβαίωση μεταφοράς</button></form>`
   );
 }

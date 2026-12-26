@@ -5,6 +5,8 @@ import club.padel.common.clients.Models.*;
 import club.padel.common.errors.ApiException;
 import club.padel.common.events.Events;
 import club.padel.common.idempotency.Idempotency;
+import club.padel.common.security.Actor;
+import club.padel.common.security.Caller;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.sql.SQLException;
@@ -19,28 +21,32 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/subscriptions")
 public class SubscriptionController {
-  public record Plan(String code, String name, int months, int priceCents) {}
-
-  public static final List<Plan> PLANS =
-      List.of(
-          new Plan("MONTHLY", "Club Monthly", 1, 4900),
-          new Plan("QUARTERLY", "Club Quarterly", 3, 12900),
-          new Plan("ANNUAL", "Club Annual", 12, 44900));
-
+  /** priceCents is the price reception was shown; a price that changed since then is refused. */
   public record Activate(
-      @NotNull UUID memberId, @NotBlank String plan, @NotNull LocalDate startsOn) {}
+      @NotNull UUID memberId,
+      @NotBlank String plan,
+      @NotNull LocalDate startsOn,
+      Integer priceCents) {}
+
+  public record PlanPrice(@NotNull @Min(100) @Max(1000000) Integer priceCents) {}
 
   private final SubscriptionRepository repository;
+  private final PlanRepository plans;
+  private final Caller caller;
   private final MemberClient members;
   private final Events events;
   private final Idempotency idempotency;
 
   public SubscriptionController(
       SubscriptionRepository repository,
+      PlanRepository plans,
+      Caller caller,
       MemberClient members,
       Events events,
       Idempotency idempotency) {
     this.repository = repository;
+    this.plans = plans;
+    this.caller = caller;
     this.members = members;
     this.events = events;
     this.idempotency = idempotency;
@@ -48,7 +54,18 @@ public class SubscriptionController {
 
   @GetMapping("/plans")
   public List<Plan> plans() {
-    return PLANS;
+    return plans.findAllByOrderByMonthsAsc();
+  }
+
+  /** Applies to new subscriptions; the paid ones keep their amount. */
+  @PatchMapping("/plans/{code}")
+  @PreAuthorize("hasAnyRole('ADMIN','STAFF')")
+  @Transactional
+  public Plan price(@PathVariable String code, @Valid @RequestBody PlanPrice request) {
+    var plan =
+        plans.findById(code).orElseThrow(() -> ApiException.missing("Subscription plan not found."));
+    plan.priceCents = request.priceCents();
+    return plan;
   }
 
   @GetMapping
@@ -88,17 +105,18 @@ public class SubscriptionController {
     if (!member.enabled())
       throw ApiException.conflict("Enable this member before activating a subscription.");
     var plan =
-        PLANS.stream()
-            .filter(p -> p.code().equals(request.plan()))
-            .findFirst()
+        plans
+            .findById(request.plan())
             .orElseThrow(() -> ApiException.bad("Unknown subscription plan."));
+    if (request.priceCents() != null && request.priceCents() != plan.priceCents)
+      throw ApiException.conflict("The price of this plan has changed. Check it and try again.");
     var subscription =
         new Subscription(
             member.id(),
-            plan.code(),
+            plan.code,
             request.startsOn(),
-            request.startsOn().plusMonths(plan.months()).minusDays(1),
-            plan.priceCents());
+            request.startsOn().plusMonths(plan.months).minusDays(1),
+            plan.priceCents);
     var existing = repository.overlapping(member.id(), subscription.startsOn, subscription.endsOn);
     if (!existing.isEmpty())
       throw ApiException.conflict(
@@ -117,7 +135,7 @@ public class SubscriptionController {
         "subscription.activated",
         member,
         "Subscription activated",
-        plan.name() + " valid through " + subscription.endsOn + ". Payment recorded at reception.");
+        plan.name + " valid through " + subscription.endsOn + ". Payment recorded at reception.");
     return subscription;
   }
 
@@ -131,7 +149,8 @@ public class SubscriptionController {
   @DeleteMapping("/{id}")
   @PreAuthorize("hasAnyRole('ADMIN','STAFF')")
   @Transactional
-  public void cancel(@PathVariable UUID id) {
+  public void cancel(
+      @PathVariable UUID id, @RequestParam(defaultValue = "false") boolean keepBookings) {
     var subscription =
         repository.findById(id).orElseThrow(() -> ApiException.missing("Subscription not found."));
     if (!subscription.status.equals("ACTIVE")) return;
@@ -140,6 +159,20 @@ public class SubscriptionController {
         "subscription.cancelled",
         members.get(subscription.memberId),
         "Subscription cancelled",
-        "Reception has cancelled your subscription.");
+        "Reception has cancelled your subscription.",
+        keepBookings ? null : new EndedSubscription(uncovered(subscription), Actor.of(caller)));
+  }
+
+  /** Subscriptions from before the overlap rule may still cover part of the cancelled dates. */
+  private List<DateRange> uncovered(Subscription cancelled) {
+    var periods = new ArrayList<DateRange>();
+    var from = cancelled.startsOn;
+    for (var other :
+        repository.overlapping(cancelled.memberId, cancelled.startsOn, cancelled.endsOn)) {
+      if (other.startsOn.isAfter(from)) periods.add(new DateRange(from, other.startsOn.minusDays(1)));
+      if (!other.endsOn.isBefore(from)) from = other.endsOn.plusDays(1);
+    }
+    if (!from.isAfter(cancelled.endsOn)) periods.add(new DateRange(from, cancelled.endsOn));
+    return periods;
   }
 }

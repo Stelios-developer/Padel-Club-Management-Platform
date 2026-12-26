@@ -35,13 +35,34 @@ class AvailabilityServiceTest {
           new AvailabilityService.Search("2026-11-03", "18:00", 90, 4, "ANY"),
           new AvailabilityService.Search("2026-10-03", "18:00", 30, 4, "ANY"),
           new AvailabilityService.Search("2026-10-03", "18:00", 90, 9, "ANY"),
-          new AvailabilityService.Search("2026-10-03", "18:00", 90, 4, "http://internal"),
-          new AvailabilityService.Search("2026-10-03", "07:00", 90, 4, "ANY")
+          new AvailabilityService.Search("2026-10-03", "18:00", 90, 4, "http://internal")
         }) {
       assertThatThrownBy(() -> service.search(input, "actor"))
           .isInstanceOf(IllegalArgumentException.class);
     }
     server.verify();
+  }
+
+  @Test
+  void theHoursOfTheClubDecideWhereASearchMayStart() {
+    for (int i = 0; i < 4; i++)
+      server
+          .expect(requestTo("http://booking.test/api/courts/hours"))
+          .andExpect(header("Authorization", "Bearer actor"))
+          .andRespond(
+              withSuccess(
+                  "{\"opens\":\"07:30\",\"closes\":\"22:00\"}", MediaType.APPLICATION_JSON));
+    assertThat(service.withinHours(at(null), "actor")).isEqualTo(at("07:30"));
+    assertThat(service.withinHours(at("07:30"), "actor")).isEqualTo(at("07:30"));
+    for (var time : new String[] {"07:00", "22:00"})
+      assertThatThrownBy(() -> service.withinHours(at(time), "actor"))
+          .isInstanceOf(SearchInputException.class)
+          .hasMessage("TIME");
+    server.verify();
+  }
+
+  private static AvailabilityService.Search at(String time) {
+    return new AvailabilityService.Search("2026-10-03", time, 90, 4, "ANY");
   }
 
   @Test

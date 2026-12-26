@@ -1,7 +1,8 @@
 package club.padel.common.clients;
 
+import club.padel.common.security.Actor;
 import java.time.*;
-import java.util.UUID;
+import java.util.*;
 
 public final class Models {
   private Models() {}
@@ -32,5 +33,22 @@ public final class Models {
       String email,
       String title,
       String detail,
-      Instant occurredAt) {}
+      Instant occurredAt,
+      EndedSubscription ended) {
+    public ClubEvent(
+        UUID id,
+        String type,
+        UUID memberId,
+        String email,
+        String title,
+        String detail,
+        Instant occurredAt) {
+      this(id, type, memberId, email, title, detail, occurredAt, null);
+    }
+  }
+
+  public record DateRange(LocalDate from, LocalDate to) {}
+
+  /** The dates a cancelled subscription leaves without cover, and who cancelled it. */
+  public record EndedSubscription(List<DateRange> uncovered, Actor actor) {}
 }

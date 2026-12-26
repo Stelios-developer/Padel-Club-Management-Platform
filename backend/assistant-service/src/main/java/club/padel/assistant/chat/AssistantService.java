@@ -90,7 +90,7 @@ public class AssistantService {
       reply =
           reply(
               "CLARIFY",
-              "Γράψε ημερομηνία, ώρα μετά τις 08:00, διάρκεια 60/90/120 λεπτών και 2–4 παίκτες. Η"
+              "Γράψε ημερομηνία, ώρα μέσα στο ωράριο, διάρκεια 60/90/120 λεπτών και 2–4 παίκτες. Η"
                   + " αναζήτηση καλύπτει τις επόμενες 30 ημέρες.");
     } catch (Exception ex) {
       Throwable root = ex;
@@ -212,8 +212,9 @@ public class AssistantService {
           "CLARIFY",
           "Η αναζήτηση καλύπτει σήμερα και τις επόμενες 30 ημέρες. Γράψε ημερομηνία σε αυτό το"
               + " διάστημα.");
-    var plan = AvailabilityRequest.parse(question, date.get());
-    availability.validate(plan);
+    var asked = AvailabilityRequest.parse(question, date.get());
+    availability.validate(asked);
+    var plan = availability.withinHours(asked, token);
     var found = availability.search(plan, token);
     if (found == null) throw new IllegalStateException("Missing availability result");
     String summary =

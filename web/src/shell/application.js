@@ -5,7 +5,13 @@ import { weekStart } from "../reception/reception.js";
 import { createMutationIntents } from "../server-access/idempotency.js";
 import { createResourceStore } from "../server-access/resources.js";
 import { icon, badge, createDialogHost } from "../shared/components.js";
-import { createState, createUiState, labels, resourceTabs } from "./state.js";
+import {
+  createState,
+  createUiState,
+  labels,
+  resourceTabs,
+  single,
+} from "./state.js";
 import { createPages } from "./pages.js";
 import { createDialogs } from "./dialogs.js";
 import { bindEvents } from "./events.js";
@@ -19,8 +25,7 @@ export function createApplication(root, modal) {
   const resources = createResourceStore(
     api,
     (name, entry) => {
-      state[name] =
-        entry.data ?? (["profile", "reception"].includes(name) ? null : []);
+      state[name] = entry.data ?? (single.includes(name) ? null : []);
       render();
       if (
         name === "profile" &&
@@ -37,7 +42,7 @@ export function createApplication(root, modal) {
   );
   function clearData() {
     for (const name of Object.keys(labels))
-      state[name] = ["profile", "reception"].includes(name) ? null : [];
+      state[name] = single.includes(name) ? null : [];
     state.accessBookingId = "";
     state.accessResult = null;
     state.accessPending = false;
@@ -108,6 +113,8 @@ export function createApplication(root, modal) {
       book: ["courts", ...(state.staff ? ["members"] : ["profile"])],
       cancel: ["bookings"],
       "court-settings": ["courts"],
+      "hours-settings": ["hours"],
+      "plan-price": ["plans"],
       "toggle-member": ["members"],
       "member-subscriptions": ["members"],
       "member-page": ["members"],
@@ -128,6 +135,8 @@ export function createApplication(root, modal) {
     "booking-form": "book",
     "cancel-form": "cancel",
     "court-form": "court-settings",
+    "hours-form": "hours-settings",
+    "plan-price-form": "plan-price",
     "member-enable-form": "toggle-member",
     "profile-form": "profile",
   };
@@ -184,7 +193,7 @@ export function createApplication(root, modal) {
         ? [focused.selectionStart, focused.selectionEnd]
         : null;
     const controls = `${state.demo ? `<span class="demo-label">Επίδειξη</span><select id="demo-role" aria-label="Ρόλος στην επίδειξη"><option value="member" ${!state.staff ? "selected" : ""}>Μέλος</option><option value="staff" ${state.staff ? "selected" : ""}>Διαχειριστής</option></select>` : badge("Συνδεδεμένος", "green")}<button class="icon-button" data-action="refresh" aria-label="Ανανέωση">↻</button><button class="icon-button" data-action="logout" aria-label="Αποσύνδεση">${icon("exit")}</button>`;
-    root.innerHTML = `<div class="club-shell">${nav(controls)}<div class="workspace" data-page="${e(state.tab)}"><header class="topbar"><span class="breadcrumb">Η λέσχη μου <span>/</span> ${{ overview: "Επισκόπηση", assistant: "Βοηθός λέσχης", courts: "Γήπεδα", bookings: "Κρατήσεις", play: "Παιχνίδια", subscriptions: "Συνδρομές", reception: "Υποδοχή", members: "Μέλη", access: "Έλεγχος εισόδου", notifications: "Ειδοποιήσεις" }[state.tab] || "Επισκόπηση"}</span><button class="member-chip" data-action="profile"><span class="avatar" aria-hidden="true">${e((state.profile?.fullName || state.user.name || "P").slice(0, 1))}</span><span>${e(state.profile?.fullName || state.user.name || "Μέλος")}</span><span class="sr-only">— Επεξεργασία προφίλ</span>${icon("arrow")}</button></header><main class="main-content">${state.error ? `<div class="error-banner" role="alert">${e(state.error)}<button class="text-button" data-action="refresh">Δοκίμασε ξανά</button></div>` : ""}${state.sessionExpired ? '<div class="error-banner" role="alert">Η σύνδεση έληξε. Συνδέσου ξανά για να συνεχίσεις.<button class="button small primary" data-action="login">Σύνδεση</button></div>' : healthSummary() + (state.staff && resources.get("profile").error?.status === 404 ? "" : resourceNotice("profile")) + pages[state.tab]()}<footer class="app-footer"><span>PADEL CLUB / YOUR GAME. YOUR PEOPLE.</span><span>Ώρες σε Europe/Athens${state.demo ? ' · <button class="text-button" data-action="reset-demo">Επαναφορά επίδειξης</button>' : ""}</span></footer></main></div></div>`;
+    root.innerHTML = `<div class="club-shell">${nav(controls)}<div class="workspace" data-page="${e(state.tab)}"><header class="topbar"><span class="breadcrumb">Η λέσχη μου <span>/</span> ${{ overview: "Επισκόπηση", assistant: "Βοηθός λέσχης", courts: "Γήπεδα", bookings: "Κρατήσεις", play: "Παιχνίδια", subscriptions: "Συνδρομές", reception: "Υποδοχή", members: "Μέλη", access: "Έλεγχος εισόδου", settings: "Ρυθμίσεις", notifications: "Ειδοποιήσεις" }[state.tab] || "Επισκόπηση"}</span><button class="member-chip" data-action="profile"><span class="avatar" aria-hidden="true">${e((state.profile?.fullName || state.user.name || "P").slice(0, 1))}</span><span>${e(state.profile?.fullName || state.user.name || "Μέλος")}</span><span class="sr-only">— Επεξεργασία προφίλ</span>${icon("arrow")}</button></header><main class="main-content">${state.error ? `<div class="error-banner" role="alert">${e(state.error)}<button class="text-button" data-action="refresh">Δοκίμασε ξανά</button></div>` : ""}${state.sessionExpired ? '<div class="error-banner" role="alert">Η σύνδεση έληξε. Συνδέσου ξανά για να συνεχίσεις.<button class="button small primary" data-action="login">Σύνδεση</button></div>' : healthSummary() + (state.staff && resources.get("profile").error?.status === 404 ? "" : resourceNotice("profile")) + pages[state.tab]()}<footer class="app-footer"><span>PADEL CLUB / YOUR GAME. YOUR PEOPLE.</span><span>Ώρες σε Europe/Athens${state.demo ? ' · <button class="text-button" data-action="reset-demo">Επαναφορά επίδειξης</button>' : ""}</span></footer></main></div></div>`;
     syncControls();
     restoreView();
     if (memberFocused) {
@@ -218,6 +227,7 @@ export function createApplication(root, modal) {
       bookings: "/api/bookings",
       subscriptions: "/api/subscriptions",
       plans: "/api/subscriptions/plans",
+      hours: "/api/courts/hours",
       notifications: "/api/notifications",
       matches: "/api/padel/matches?level=" + state.matchLevel,
       invitations: "/api/padel/invitations",

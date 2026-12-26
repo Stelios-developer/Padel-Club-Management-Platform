@@ -11,6 +11,7 @@ import club.padel.booking.schedule.BookingRules;
 import club.padel.common.clients.MemberClient;
 import club.padel.common.clients.Models.*;
 import club.padel.common.clients.SubscriptionClient;
+import club.padel.common.security.Actor;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.*;
@@ -61,6 +62,7 @@ class BookingPostgresIT {
   @Autowired MockMvc mvc;
   @Autowired JdbcTemplate jdbc;
   @Autowired JsonMapper mapper;
+  @Autowired BookingService service;
   @MockitoBean MemberClient members;
   @MockitoBean SubscriptionClient subscriptions;
   @MockitoBean JwtDecoder decoder;
@@ -424,6 +426,44 @@ class BookingPostgresIT {
     } finally {
       jdbc.update("UPDATE courts SET enabled=true WHERE id=?", COURT);
     }
+  }
+
+  @Test
+  void aCancelledSubscriptionAndAMemberCancelTheSameGamesOnlyOnce() throws Exception {
+    var member = member("player-0");
+    UUID first = insert(COURT, member.id(), START);
+    insert(OTHER, member.id(), START.plusSeconds(86400));
+    UUID kept = insert(COURT, member.id(), START.plusSeconds(20 * 86400));
+    var event =
+        new ClubEvent(
+            UUID.randomUUID(),
+            "subscription.cancelled",
+            member.id(),
+            member.email(),
+            "Subscription cancelled",
+            "",
+            NOW,
+            new EndedSubscription(
+                List.of(new DateRange(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 10))),
+                new Actor("staff", "Reception")));
+    parallel(
+        3,
+        index ->
+            () -> {
+              if (index > 0) service.subscriptionEnded(event);
+              return mvc.perform(
+                      delete("/api/bookings/" + first)
+                          .with(jwt().jwt(j -> j.subject("player-0"))))
+                  .andReturn();
+            });
+    assertThat(
+            jdbc.queryForList("SELECT id FROM bookings WHERE status='CONFIRMED'", UUID.class))
+        .containsExactly(kept);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM outbox_events WHERE routing_key='booking.cancelled'",
+                Integer.class))
+        .isEqualTo(2);
   }
 
   UUID insert(UUID court, UUID member, Instant start) {

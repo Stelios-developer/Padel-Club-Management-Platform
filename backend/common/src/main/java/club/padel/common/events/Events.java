@@ -21,9 +21,22 @@ public class Events {
 
   @Transactional(propagation = Propagation.MANDATORY)
   public void emit(String type, MemberView member, String title, String detail) {
+    emit(type, member, title, detail, null);
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void emit(
+      String type, MemberView member, String title, String detail, EndedSubscription ended) {
     var event =
         new ClubEvent(
-            UUID.randomUUID(), type, member.id(), member.email(), title, detail, clock.instant());
+            UUID.randomUUID(),
+            type,
+            member.id(),
+            member.email(),
+            title,
+            detail,
+            clock.instant(),
+            ended);
     repository.save(
         new OutboxEvent(event.id(), type, mapper.writeValueAsString(event), event.occurredAt()));
   }

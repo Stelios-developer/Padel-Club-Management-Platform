@@ -1,6 +1,7 @@
 import { escape as e, athensInstant } from "../../shared/utils.js";
 import { beginSubmission } from "../../server-access/idempotency.js";
 import { toast } from "../../shared/components.js";
+import { bookingsOutside } from "../../settings/settings.js";
 export function bindFormEvents({
   state,
   ui,
@@ -180,17 +181,49 @@ export function bindFormEvents({
         toast("Το μέλος ενημερώθηκε.");
       }
       if (formId === "subscription-form") {
-        await create(form, "/api/subscriptions", data);
+        const [plan] = form.elements.namedItem("plan").selectedOptions;
+        await create(form, "/api/subscriptions", {
+          ...data,
+          priceCents: Number(plan.dataset.price),
+        });
         close();
         await load();
         await memberSubscriptions(data.memberId);
         toast("Η συνδρομή ενεργοποιήθηκε.");
       }
       if (formId === "cancel-sub-form") {
-        await api("/api/subscriptions/" + data.id, { method: "DELETE" });
+        const keep = data.keepBookings === "true";
+        await api(
+          "/api/subscriptions/" + data.id + (keep ? "?keepBookings=true" : ""),
+          { method: "DELETE" },
+        );
         await load();
         await memberSubscriptions(data.memberId);
-        toast("Η συνδρομή ακυρώθηκε.");
+        toast(
+          keep
+            ? "Η συνδρομή ακυρώθηκε. Οι κρατήσεις έμειναν."
+            : "Η συνδρομή ακυρώθηκε. Οι κρατήσεις της ακυρώνονται μέσα σε λίγα δευτερόλεπτα.",
+        );
+      }
+      if (formId === "hours-form") {
+        const { bookingsOutside: outside } = await api("/api/courts/hours", {
+          method: "PUT",
+          body: { opens: data.opens, closes: data.closes },
+        });
+        close();
+        await load("hours");
+        toast(
+          "Το ωράριο άλλαξε." + (outside ? " " + bookingsOutside(outside) : ""),
+        );
+      }
+      if (formId === "plan-price-form") {
+        await api("/api/subscriptions/plans/" + data.code, {
+          method: "PATCH",
+          body: { priceCents: Math.round(Number(data.price) * 100) },
+        });
+        close();
+        await load("plans");
+        toast("Η τιμή άλλαξε.");
       }
       if (formId === "access-form") {
         state.accessBookingId = data.bookingId;
@@ -219,6 +252,24 @@ export function bindFormEvents({
         render();
       } else toast(error.message, true);
       if (formId === "booking-form" && error.status === 409) await loadSlots();
+      if (formId === "subscription-form" && error.status === 409) {
+        // Another colleague may have changed the prices after this form opened.
+        const shown = [...form.elements.namedItem("plan").options];
+        await load("plans");
+        if (
+          modal.contains(form) &&
+          shown.some((option) =>
+            state.plans.some(
+              (p) =>
+                p.code === option.value &&
+                p.priceCents !== Number(option.dataset.price),
+            ),
+          )
+        ) {
+          await memberSubscriptions(data.memberId);
+          toast(error.message, true);
+        }
+      }
     } finally {
       finish();
       if (formId === "access-form" && epoch === ui.actorEpoch) {

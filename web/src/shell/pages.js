@@ -1,6 +1,7 @@
 import { money, escape as e, today, time, niceDate } from "../shared/utils.js";
 import { playPage } from "../games/play.js";
 import { receptionPage } from "../reception/reception.js";
+import { settingsPage } from "../settings/settings.js";
 import { icon, brand, badge } from "../shared/components.js";
 import { assistantPage } from "../assistant/assistant.js";
 import { notificationCopy } from "../notifications/notifications.js";
@@ -22,7 +23,7 @@ export function createPages({
         s.status === "ACTIVE" && s.startsOn <= today() && s.endsOn >= today(),
     );
   function welcome() {
-    root.innerHTML = `<div class="welcome-shell"><div class="welcome"><header class="welcome-header"><nav aria-label="Γνώρισε τη λέσχη"><a href="#welcome-courts">Γήπεδα</a><a href="#welcome-community">Η παρέα μας</a><a href="#welcome-membership">Συνδρομές</a></nav><a class="brand" href="/">${brand()}</a><button class="button welcome-login" data-action="login">Σύνδεση ${icon("arrow")}</button></header><main class="welcome-main"><div class="welcome-copy"><div class="sport-intro"><span class="sport-ball" aria-hidden="true"></span><p>Καλύτερα μαζί.<br>Μια παρέα. Ένα γήπεδο. Το δικό σου παιχνίδι.</p></div><span class="sport-tag">PADEL CLUB / ATHENS</span><h1>Το παιχνίδι σου.<br>Στο δικό σου<br>ρυθμό.</h1><p class="welcome-description">Βρες γήπεδο, κλείσε την ώρα σου και φέρε την παρέα.<br>Το επόμενο σετ ξεκινά εδώ.</p><div class="welcome-actions"><button class="button lime" data-action="login">Μπες στο παιχνίδι ${icon("arrow")}</button><button class="button outline" data-action="demo">Δες την επίδειξη</button></div><p class="fine-print">Η επίδειξη χρησιμοποιεί τοπικά, δοκιμαστικά δεδομένα.</p>${state.error ? `<p class="inline-error" role="alert">${e(state.error)}</p>` : ""}</div><div class="welcome-photo-note"><span>01 / ON THE COURT</span><span>YOUR GAME. YOUR PEOPLE.</span></div></main><footer><span>ΓΙΑ ΚΑΘΕ ΠΑΙΚΤΗ. ΓΙΑ ΚΑΘΕ ΕΠΙΠΕΔΟ.</span><span>08:00 – 23:00 · Europe/Athens</span></footer></div><section class="welcome-discover" aria-label="Η εμπειρία της λέσχης"><article id="welcome-courts"><span class="eyebrow">01 / ΤΟ ΓΗΠΕΔΟ</span><h2>Ο χώρος σου για παιχνίδι.</h2><p>Indoor και outdoor γήπεδα. Διάλεξε την ώρα σου, με κρατήσεις 60, 90 ή 120 λεπτών.</p></article><article id="welcome-community"><span class="eyebrow">02 / Η ΠΑΡΕΑ</span><h2>Το επόμενο δίδυμό σου.</h2><p>Προσκλήσεις, ανοιχτά παιχνίδια και λίστα αναμονής. Βρες τους συμπαίκτες σου για το επόμενο σετ.</p></article><article id="welcome-membership"><span class="eyebrow">03 / Η ΛΕΣΧΗ</span><h2>Περισσότερο padel στη ζωή σου.</h2><p>Διάλεξε πρόγραμμα συνδρομής και ενεργοποίησέ το στην υποδοχή. Όλα τα παιχνίδια σου, σε ένα μέρος.</p></article></section></div>`;
+    root.innerHTML = `<div class="welcome-shell"><div class="welcome"><header class="welcome-header"><nav aria-label="Γνώρισε τη λέσχη"><a href="#welcome-courts">Γήπεδα</a><a href="#welcome-community">Η παρέα μας</a><a href="#welcome-membership">Συνδρομές</a></nav><a class="brand" href="/">${brand()}</a><button class="button welcome-login" data-action="login">Σύνδεση ${icon("arrow")}</button></header><main class="welcome-main"><div class="welcome-copy"><div class="sport-intro"><span class="sport-ball" aria-hidden="true"></span><p>Καλύτερα μαζί.<br>Μια παρέα. Ένα γήπεδο. Το δικό σου παιχνίδι.</p></div><span class="sport-tag">PADEL CLUB / ATHENS</span><h1>Το παιχνίδι σου.<br>Στο δικό σου<br>ρυθμό.</h1><p class="welcome-description">Βρες γήπεδο, κλείσε την ώρα σου και φέρε την παρέα.<br>Το επόμενο σετ ξεκινά εδώ.</p><div class="welcome-actions"><button class="button lime" data-action="login">Μπες στο παιχνίδι ${icon("arrow")}</button><button class="button outline" data-action="demo">Δες την επίδειξη</button></div><p class="fine-print">Η επίδειξη χρησιμοποιεί τοπικά, δοκιμαστικά δεδομένα.</p>${state.error ? `<p class="inline-error" role="alert">${e(state.error)}</p>` : ""}</div><div class="welcome-photo-note"><span>01 / ON THE COURT</span><span>YOUR GAME. YOUR PEOPLE.</span></div></main><footer><span>ΓΙΑ ΚΑΘΕ ΠΑΙΚΤΗ. ΓΙΑ ΚΑΘΕ ΕΠΙΠΕΔΟ.</span><span>ΚΑΘΕ ΜΕΡΑ ΣΤΟ COURT · ATHENS</span></footer></div><section class="welcome-discover" aria-label="Η εμπειρία της λέσχης"><article id="welcome-courts"><span class="eyebrow">01 / ΤΟ ΓΗΠΕΔΟ</span><h2>Ο χώρος σου για παιχνίδι.</h2><p>Indoor και outdoor γήπεδα. Διάλεξε την ώρα σου, με κρατήσεις 60, 90 ή 120 λεπτών.</p></article><article id="welcome-community"><span class="eyebrow">02 / Η ΠΑΡΕΑ</span><h2>Το επόμενο δίδυμό σου.</h2><p>Προσκλήσεις, ανοιχτά παιχνίδια και λίστα αναμονής. Βρες τους συμπαίκτες σου για το επόμενο σετ.</p></article><article id="welcome-membership"><span class="eyebrow">03 / Η ΛΕΣΧΗ</span><h2>Περισσότερο padel στη ζωή σου.</h2><p>Διάλεξε πρόγραμμα συνδρομής και ενεργοποίησέ το στην υποδοχή. Όλα τα παιχνίδια σου, σε ένα μέρος.</p></article></section></div>`;
   }
   function nav(controls) {
     const items = [
@@ -37,6 +38,7 @@ export function createPages({
             ["reception", "calendar", "Υποδοχή"],
             ["members", "users", "Μέλη"],
             ["access", "shield", "Έλεγχος εισόδου"],
+            ["settings", "gear", "Ρυθμίσεις"],
           ]
         : []),
       ["notifications", "bell", "Ειδοποιήσεις"],
@@ -168,7 +170,7 @@ export function createPages({
         "Τα γήπεδά μας",
         "Το δικό σου γήπεδο, για κάθε επίπεδο. Διάλεξε πού θα παίξεις.",
       ) +
-      `${sectionResource("courts", () => `<div class="court-grid">${state.courts.map(courtCard).join("")}</div>`)}<div class="info-strip">${icon("court")} Καθημερινά 08:00 – 23:00 · Κρατήσεις 60, 90 ή 120 λεπτών · 2–4 παίκτες</div>`,
+      `${sectionResource("courts", () => `<div class="court-grid">${state.courts.map(courtCard).join("")}</div>`)}${sectionResource("hours", () => `<div class="info-strip">${icon("court")} Καθημερινά ${e(state.hours.opens)} – ${e(state.hours.closes)} · Κρατήσεις 60, 90 ή 120 λεπτών · 2–4 παίκτες</div>`)}`,
     bookings: () =>
       heading(
         "Κρατήσεις",
@@ -181,6 +183,7 @@ export function createPages({
     subscriptions,
     members,
     access,
+    settings: () => settingsPage({ state, heading, sectionResource }),
     notifications,
   };
   return { welcome, nav, pages };

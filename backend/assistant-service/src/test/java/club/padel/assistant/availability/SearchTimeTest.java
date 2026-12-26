@@ -23,9 +23,9 @@ class SearchTimeTest {
 
   @Test
   void datesAndDurationsCannotMasqueradeAsAClock() {
-    assertThat(SearchTime.parse("γηπεδο στις 2026-10-13 για 90 λεπτα")).isEqualTo("08:00");
+    assertThat(SearchTime.parse("γηπεδο στις 2026-10-13 για 90 λεπτα")).isNull();
     assertThat(SearchTime.parse("day after tomorrow at 18:00 for 1.5 hours")).isEqualTo("18:00");
-    assertThat(SearchTime.parse("tomorrow for two hours, 4 players")).isEqualTo("08:00");
+    assertThat(SearchTime.parse("tomorrow for two hours, 4 players")).isNull();
   }
 
   @Test
@@ -66,8 +66,8 @@ class SearchTimeTest {
     assertThat(SearchTime.parse("αυριο το βραδυ στις 20:30")).isEqualTo("20:30");
     assertThat(SearchTime.parse("αυριο απογευμα, εξι το απογευμα")).isEqualTo("18:00");
     assertThat(SearchTime.parse("αυριο το μεσημερι στις 11:30")).isEqualTo("11:30");
-    assertThat(SearchTime.parse("αυριο το πρωι")).isEqualTo("08:00");
-    assertThat(SearchTime.parse("good evening, a court tomorrow")).isEqualTo("08:00");
+    assertThat(SearchTime.parse("αυριο το πρωι")).isNull();
+    assertThat(SearchTime.parse("good evening, a court tomorrow")).isNull();
   }
 
   @Test
@@ -79,12 +79,12 @@ class SearchTimeTest {
       assertThatThrownBy(() -> SearchTime.parse(question))
           .as(question)
           .isInstanceOf(SearchInputException.class);
-    assertThat(SearchTime.parse("αυριο για 1.50 ωρες")).isEqualTo("08:00");
+    assertThat(SearchTime.parse("αυριο για 1.50 ωρες")).isNull();
   }
 
   @Test
   void writtenDatesCannotMasqueradeAsAClock() {
-    assertThat(SearchTime.parse("στις 20 οκτωβριου")).isEqualTo("08:00");
+    assertThat(SearchTime.parse("στις 20 οκτωβριου")).isNull();
     assertThat(SearchTime.parse("στις 20 οκτωβριου στις 18:00")).isEqualTo("18:00");
     assertThat(SearchTime.parse("tuesday, october 20 at 6 pm")).isEqualTo("18:00");
   }

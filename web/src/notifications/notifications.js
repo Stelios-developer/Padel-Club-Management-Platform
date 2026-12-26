@@ -3,6 +3,7 @@ import { zone } from "../shared/utils.js";
 const titles = {
   "Welcome to Padel Club": "Καλωσήρθες στο Padel Club",
   "Subscription activated": "Η συνδρομή ενεργοποιήθηκε",
+  "Subscription cancelled": "Η συνδρομή ακυρώθηκε",
   "Your court is booked": "Η κράτηση επιβεβαιώθηκε",
   "Booking cancelled": "Η κράτηση ακυρώθηκε",
 };
@@ -38,7 +39,12 @@ export function notificationCopy(notification) {
       );
     if (match)
       detail = `${{ "Club Monthly": "Μηνιαία συνδρομή", "Club Quarterly": "Τριμηνιαία συνδρομή", "Club Annual": "Ετήσια συνδρομή" }[match[1]] || match[1]} · Ισχύει έως ${dateText(match[2], false)}. Η πληρωμή καταχωρίστηκε στην υποδοχή.`;
-  } else if (notification.title === "Your court is booked") {
+  } else if (
+    notification.title === "Subscription cancelled" &&
+    detail === "Reception has cancelled your subscription."
+  )
+    detail = "Η υποδοχή ακύρωσε τη συνδρομή σου.";
+  else if (notification.title === "Your court is booked") {
     const match =
       /^(.*) • (.+) • (\d+) minutes\. Court fee payable at reception\.$/.exec(
         detail,

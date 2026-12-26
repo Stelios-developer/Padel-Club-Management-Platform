@@ -3,6 +3,7 @@ package club.padel.booking.bookings;
 import club.padel.booking.courts.Court;
 import club.padel.booking.courts.CourtRepository;
 import club.padel.booking.history.BookingAudit;
+import club.padel.booking.history.ChangeRepository;
 import club.padel.booking.schedule.Booking;
 import club.padel.booking.schedule.BookingRepository;
 import club.padel.booking.schedule.BookingRules;
@@ -14,11 +15,10 @@ import club.padel.common.clients.Models.*;
 import club.padel.common.clients.SubscriptionClient;
 import club.padel.common.errors.ApiException;
 import club.padel.common.events.Events;
+import club.padel.common.security.Actor;
 import club.padel.common.security.Caller;
 import java.time.*;
-import java.util.HashMap;
-import java.util.List;
-import java.util.UUID;
+import java.util.*;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,6 +38,7 @@ public class BookingService {
   private final WaitlistService waitlist;
   private final BookingAudit audit;
   private final UpcomingLimit limit;
+  private final ChangeRepository changes;
 
   public BookingService(
       CourtRepository courts,
@@ -52,7 +53,8 @@ public class BookingService {
       PlayerSchedule schedule,
       WaitlistService waitlist,
       BookingAudit audit,
-      UpcomingLimit limit) {
+      UpcomingLimit limit,
+      ChangeRepository changes) {
     this.courts = courts;
     this.bookings = bookings;
     this.members = members;
@@ -66,6 +68,7 @@ public class BookingService {
     this.waitlist = waitlist;
     this.audit = audit;
     this.limit = limit;
+    this.changes = changes;
   }
 
   @Transactional
@@ -128,7 +131,7 @@ public class BookingService {
     if (!caller.staff() && !booking.startsAt.isAfter(clock.instant().plus(Duration.ofHours(2))))
       throw ApiException.conflict(
           "Member cancellations close 2 hours before play. Contact reception.");
-    release(booking, member, court, "");
+    release(booking, member, court, "", Actor.of(caller));
     waitlist.ready(court);
   }
 
@@ -147,7 +150,67 @@ public class BookingService {
     if (current != upcoming.size()) throw upcomingBookings(current);
     court.enabled = false;
     for (var booking : upcoming)
-      release(booking, owners.get(booking.memberId), court, "Κλείσιμο γηπέδου");
+      release(
+          booking,
+          owners.get(booking.memberId),
+          court,
+          "Κλείσιμο γηπέδου",
+          Actor.of(caller));
+  }
+
+  /**
+   * Cancels the games a cancelled subscription paid the way for, and frees the member's place in
+   * games of other players. It runs from an event, without a signed-in user.
+   */
+  @Transactional
+  public void subscriptionEnded(ClubEvent event) {
+    var now = clock.instant();
+    var games = new ArrayList<Booking>();
+    // Bookings before the courts, in the same order as cancelling and moving one.
+    for (var period : event.ended().uncovered())
+      games.addAll(
+          bookings.lockUpcomingOf(
+              event.memberId(),
+              now,
+              period.from().atStartOfDay(BookingRules.ZONE).toInstant(),
+              period.to().plusDays(1).atStartOfDay(BookingRules.ZONE).toInstant()));
+    // A late or repeated event must not touch a game that a newer subscription allowed. The few
+    // seconds cover a booking whose check was already running when reception cancelled.
+    var newer = event.occurredAt().plusSeconds(5);
+    games.removeIf(
+        game ->
+            changes.existsByBookingIdAndActionInAndChangedAtAfter(
+                game.id, List.of("BOOKING_CREATED", "BOOKING_MOVED"), newer));
+    var locked = new TreeMap<UUID, Court>();
+    for (var game : games) locked.put(game.courtId, null);
+    locked.replaceAll((id, none) -> courts.lock(id).orElseThrow());
+    var member = new MemberView(event.memberId(), "", "", event.email(), "", true);
+    for (var game : games) {
+      var court = locked.get(game.courtId);
+      if (game.memberId.equals(event.memberId()))
+        release(game, member, court, "Ακύρωση συνδρομής", event.ended().actor());
+      else leave(game, event.memberId(), court, event.ended().actor());
+    }
+    locked.values().forEach(waitlist::ready);
+  }
+
+  private void leave(Booking booking, UUID memberId, Court court, Actor actor) {
+    var row = players.findByBookingIdAndMemberId(booking.id, memberId).orElseThrow();
+    var before = audit.player(row);
+    row.status = "DECLINED";
+    players.flush();
+    audit.record(
+        booking.id, "PLAYER_REMOVED", before, audit.player(row), "Ακύρωση συνδρομής", actor);
+    events.inApp(
+        "game.player_removed",
+        memberId,
+        "Η συμμετοχή στο παιχνίδι ακυρώθηκε",
+        court.name + " · " + booking.startsAt.atZone(BookingRules.ZONE));
+    events.inApp(
+        "game.player_removed",
+        booking.memberId,
+        "Ελευθερώθηκε θέση στο παιχνίδι",
+        row.playerName + " · " + court.name);
   }
 
   private static ApiException upcomingBookings(long count) {
@@ -158,7 +221,8 @@ public class BookingService {
   }
 
   /** Cancels a booking, frees every player and notifies them. Caller holds both locks. */
-  private void release(Booking booking, MemberView member, Court court, String reason) {
+  private void release(
+      Booking booking, MemberView member, Court court, String reason, Actor actor) {
     var before = audit.snapshot(booking);
     booking.status = "CANCELLED";
     for (var player : players.findByBookingIdOrderByPlayerName(booking.id)) {
@@ -173,7 +237,7 @@ public class BookingService {
     }
     bookings.flush();
     players.flush();
-    audit.record(booking.id, "BOOKING_CANCELLED", before, audit.snapshot(booking), reason);
+    audit.record(booking.id, "BOOKING_CANCELLED", before, audit.snapshot(booking), reason, actor);
     events.emit(
         "booking.cancelled",
         member,

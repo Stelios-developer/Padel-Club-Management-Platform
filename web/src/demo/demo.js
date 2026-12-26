@@ -1,12 +1,7 @@
-import {
-  today,
-  addDays,
-  athensInstant,
-  localDate,
-  time,
-} from "../shared/utils.js";
+import { today, addDays, athensInstant, localDate } from "../shared/utils.js";
 import {
   ensurePlay,
+  insideHours,
   playRequest,
   playerAvailable,
   notifyWaitlist,
@@ -35,7 +30,7 @@ export const demoUser = {
   email: "alex@example.com",
   realm_access: { roles: ["MEMBER"] },
 };
-export const plans = [
+const plans = [
   { code: "MONTHLY", name: "Club Monthly", months: 1, priceCents: 4900 },
   { code: "QUARTERLY", name: "Club Quarterly", months: 3, priceCents: 12900 },
   { code: "ANNUAL", name: "Club Annual", months: 12, priceCents: 44900 },
@@ -115,6 +110,14 @@ if (!store || !store.courts || store.subscriptions[0]?.endsOn < today())
   store = seed();
 ensurePlay(store);
 ensureReception(store);
+// Added later: an older saved demo has neither.
+function ensureSettings(store) {
+  store.plans ??= structuredClone(plans);
+  store.hours ??= { opens: "08:00", closes: "23:00" };
+}
+const minuteOf = (clock) =>
+  Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3));
+ensureSettings(store);
 const persist = () => localStorage.setItem(key, JSON.stringify(store));
 const fail = (message) => {
   throw new Error(message);
@@ -125,6 +128,7 @@ export function demoRole(value) {
 }
 export function resetDemo() {
   store = seed();
+  ensureSettings(store);
   ensurePlay(store);
   ensureReception(store);
   persist();
@@ -163,6 +167,32 @@ function release(booking) {
   for (const r of store.roster.filter((r) => r.bookingId === booking.id))
     r.status = "CANCELLED";
   emit(booking.memberId, "Ακύρωση κράτησης", booking.courtName);
+}
+/** As the booking service does when a subscription is cancelled. */
+function endSubscription(sub) {
+  const courts = new Set();
+  for (const r of store.roster) {
+    const b = store.bookings.find((b) => b.id === r.bookingId),
+      date = localDate(b.startsAt);
+    if (
+      r.memberId !== sub.memberId ||
+      r.status !== "ACCEPTED" ||
+      b.status !== "CONFIRMED" ||
+      Date.parse(b.startsAt) <= Date.now() ||
+      date < sub.startsOn ||
+      date > sub.endsOn ||
+      eligible(sub.memberId, date).eligible
+    )
+      continue;
+    if (b.memberId === sub.memberId) release(b);
+    else {
+      r.status = "DECLINED";
+      emit(r.memberId, "Η συμμετοχή ακυρώθηκε", b.courtName, "IN_APP");
+      emit(b.memberId, "Ελευθερώθηκε θέση στο παιχνίδι", r.name, "IN_APP");
+    }
+    courts.add(b.courtId);
+  }
+  for (const id of courts) notifyWaitlist(store, id, emit);
 }
 export async function demoRequest(path, { method = "GET", body } = {}) {
   const url = new URL(path, "http://demo"),
@@ -226,13 +256,40 @@ export async function demoRequest(path, { method = "GET", body } = {}) {
     if (!result) fail("Το μέλος δεν βρέθηκε.");
     result.enabled = body.enabled;
   } else if (p === "/api/courts") result = store.courts;
-  else if (p.match(/^\/api\/courts\/.+\/availability$/)) {
+  else if (p === "/api/courts/hours") {
+    if (method === "PUT") {
+      if (!staff) fail("Απαιτείται διαχειριστής.");
+      const { opens, closes } = body;
+      if (
+        ![opens, closes].every((v) => /^([01]\d|2[0-3]):(00|30)$/.test(v)) ||
+        minuteOf(closes) - minuteOf(opens) < 60
+      )
+        fail(
+          "Διάλεξε ώρες ανά μισάωρο, με το κλείσιμο τουλάχιστον μία ώρα μετά.",
+        );
+      store.hours = { opens, closes };
+      result = {
+        ...store.hours,
+        bookingsOutside: store.bookings.filter(
+          (b) =>
+            b.status === "CONFIRMED" &&
+            Date.parse(b.startsAt) > Date.now() &&
+            !insideHours(store, b.startsAt, b.endsAt),
+        ).length,
+      };
+    } else result = store.hours;
+  } else if (p.match(/^\/api\/courts\/.+\/availability$/)) {
     const court = store.courts.find((c) => c.id === p.split("/")[3]),
       date = q.get("date"),
       duration = Number(q.get("durationMinutes") || 90);
     if (!court) fail("Το γήπεδο δεν βρέθηκε.");
     result = [];
-    for (let minute = 480; minute + duration <= 1380; minute += 30) {
+    const closes = minuteOf(store.hours.closes);
+    for (
+      let minute = minuteOf(store.hours.opens);
+      minute + duration <= closes;
+      minute += 30
+    ) {
       const startsAt = athensInstant(
           date,
           `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`,
@@ -276,13 +333,24 @@ export async function demoRequest(path, { method = "GET", body } = {}) {
     Object.assign(result, settings);
     for (const b of upcoming) release(b);
     notifyWaitlist(store, result.id, emit);
-  } else if (p === "/api/subscriptions/plans") result = plans;
-  else if (p.startsWith("/api/subscriptions/eligibility/"))
+  } else if (p === "/api/subscriptions/plans") result = store.plans;
+  else if (p.startsWith("/api/subscriptions/plans/")) {
+    if (!staff) fail("Απαιτείται διαχειριστής.");
+    result = store.plans.find((s) => s.code === p.split("/")[4]);
+    if (!result) fail("Άγνωστο πρόγραμμα.");
+    if (
+      !Number.isInteger(body.priceCents) ||
+      body.priceCents < 100 ||
+      body.priceCents > 1000000
+    )
+      fail("Συμπλήρωσε τιμή από 1 έως 10.000 €.");
+    result.priceCents = body.priceCents;
+  } else if (p.startsWith("/api/subscriptions/eligibility/"))
     result = eligible(p.split("/")[4], q.get("date"));
   else if (p === "/api/subscriptions") {
     if (method === "POST") {
       if (!staff) fail("Απαιτείται διαχειριστής.");
-      const plan = plans.find((s) => s.code === body.plan);
+      const plan = store.plans.find((s) => s.code === body.plan);
       if (!plan) fail("Άγνωστο πρόγραμμα.");
       if (!store.members.find((m) => m.id === body.memberId)?.enabled)
         fail("Το μέλος έχει απενεργοποιηθεί.");
@@ -299,9 +367,12 @@ export async function demoRequest(path, { method = "GET", body } = {}) {
         );
       if (existing)
         fail(existingSubscription(existing.startsOn, existing.endsOn));
+      const { memberId, startsOn } = body;
       result = {
         id: crypto.randomUUID(),
-        ...body,
+        memberId,
+        plan: plan.code,
+        startsOn,
         endsOn,
         paidCents: plan.priceCents,
         status: "ACTIVE",
@@ -320,7 +391,15 @@ export async function demoRequest(path, { method = "GET", body } = {}) {
     if (!staff) fail("Απαιτείται διαχειριστής.");
     const sub = store.subscriptions.find((s) => s.id === p.split("/")[3]);
     if (!sub) fail("Η συνδρομή δεν βρέθηκε.");
-    sub.status = "CANCELLED";
+    if (sub.status === "ACTIVE") {
+      sub.status = "CANCELLED";
+      emit(
+        sub.memberId,
+        "Η συνδρομή ακυρώθηκε",
+        "Η υποδοχή ακύρωσε τη συνδρομή σου.",
+      );
+      if (q.get("keepBookings") !== "true") endSubscription(sub);
+    }
   } else if (p === "/api/bookings") {
     if (method === "POST") {
       const court = store.courts.find((c) => c.id === body.courtId),
@@ -344,12 +423,10 @@ export async function demoRequest(path, { method = "GET", body } = {}) {
         starts % 1800000 !== 0
       )
         fail("Επίλεξε μελλοντική ώρα, ανά μισάωρο, εντός 30 ημερών.");
-      if (
-        localDate(new Date(starts)) !== localDate(new Date(ends)) ||
-        time(new Date(starts)) < "08:00" ||
-        time(new Date(ends)) > "23:00"
-      )
-        fail("Ώρες λειτουργίας 08:00–23:00 Europe/Athens.");
+      if (!insideHours(store, new Date(starts), new Date(ends)))
+        fail(
+          `Ώρες λειτουργίας ${store.hours.opens}–${store.hours.closes} Europe/Athens.`,
+        );
       if (!court?.enabled) fail("Το γήπεδο δεν είναι διαθέσιμο.");
       if (!eligible(member?.id, localDate(body.startsAt)).eligible)
         fail("Χρειάζεται ενεργή συνδρομή την ημέρα της κράτησης.");

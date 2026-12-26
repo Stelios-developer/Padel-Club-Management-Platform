@@ -12,6 +12,7 @@ import org.springframework.web.client.RestClient;
 /** A fixed read-only adapter: model arguments cannot select an endpoint, actor or HTTP method. */
 @Service
 public class AvailabilityService {
+  /** earliestTime is null when the question names no time: the search starts when the club opens. */
   public record Search(
       String date, String earliestTime, int durationMinutes, int players, String courtType) {}
 
@@ -28,6 +29,8 @@ public class AvailabilityService {
 
   public record Slot(
       UUID courtId, Instant startsAt, Instant endsAt, boolean available, int priceCents) {}
+
+  public record Hours(String opens, String closes) {}
 
   private final RestClient client;
   private final Clock clock;
@@ -51,11 +54,9 @@ public class AvailabilityService {
   public void validate(Search input) {
     if (input == null
         || input.date() == null
-        || input.earliestTime() == null
         || input.courtType() == null)
       throw new IllegalArgumentException("Missing availability arguments");
     LocalDate date = LocalDate.parse(input.date());
-    LocalTime time = LocalTime.parse(input.earliestTime());
     LocalDate today = LocalDate.now(clock.withZone(ZONE));
     if (date.isBefore(today) || date.isAfter(today.plusDays(30)))
       throw new SearchInputException(SearchInputException.Field.DATE);
@@ -65,8 +66,30 @@ public class AvailabilityService {
       throw new SearchInputException(SearchInputException.Field.PLAYERS);
     if (!Set.of("ANY", "INDOOR", "OUTDOOR").contains(input.courtType()))
       throw new SearchInputException(SearchInputException.Field.PREFERENCE);
-    if (time.isBefore(LocalTime.of(8, 0)) || !time.isBefore(LocalTime.of(23, 0)))
+  }
+
+  /** The club sets its hours in the booking service, so they are read again for each search. */
+  public Search withinHours(Search input, String accessToken) {
+    var hours =
+        client
+            .get()
+            .uri("/api/courts/hours")
+            .headers(h -> h.setBearerAuth(accessToken))
+            .retrieve()
+            .body(Hours.class);
+    if (hours == null) throw new IllegalStateException("Missing opening hours");
+    if (input.earliestTime() == null)
+      return new Search(
+          input.date(),
+          hours.opens(),
+          input.durationMinutes(),
+          input.players(),
+          input.courtType());
+    var time = LocalTime.parse(input.earliestTime());
+    if (time.isBefore(LocalTime.parse(hours.opens()))
+        || !time.isBefore(LocalTime.parse(hours.closes())))
       throw new SearchInputException(SearchInputException.Field.TIME);
+    return input;
   }
 
   public List<Option> search(Search input, String accessToken) {

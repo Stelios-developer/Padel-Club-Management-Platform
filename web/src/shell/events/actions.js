@@ -4,10 +4,16 @@ import {
   escape as e,
   today,
   addDays,
+  localDate,
   time,
   niceDate,
 } from "../../shared/utils.js";
 import { dialogHead, toast } from "../../shared/components.js";
+import {
+  cancelSubscriptionForm,
+  hoursForm,
+  planPriceForm,
+} from "../../settings/settings.js";
 export function bindActionEvents({
   state,
   ui,
@@ -185,10 +191,19 @@ export function bindActionEvents({
       } else if (action === "member-subscriptions")
         await memberSubscriptions(id);
       else if (action === "cancel-sub") {
-        open(
-          dialogHead("Ακύρωση συνδρομής") +
-            `<p class="dialog-copy">Η συνδρομή θα πάψει να δίνει δικαίωμα κράτησης και εισόδου. Οι κρατήσεις διατηρούνται μέχρι να ακυρωθούν ξεχωριστά.</p><form id="cancel-sub-form"><input name="id" type="hidden" value="${e(id)}"><input name="memberId" type="hidden" value="${e(button.dataset.member)}"><button class="button destructive" type="submit">Επιβεβαίωση ακύρωσης</button></form>`,
-        );
+        const { member, from, to } = button.dataset;
+        const bookings = state.bookings.filter(
+          (b) =>
+            b.memberId === member &&
+            b.status === "CONFIRMED" &&
+            Date.parse(b.startsAt) > Date.now() &&
+            localDate(b.startsAt) >= from &&
+            localDate(b.startsAt) <= to,
+        ).length;
+        open(cancelSubscriptionForm({ id, memberId: member, bookings }));
+      } else if (action === "hours-settings") open(hoursForm(state.hours));
+      else if (action === "plan-price") {
+        open(planPriceForm(state.plans.find((p) => p.code === id)));
       } else if (action === "toggle-member") {
         const member = state.members.find((m) => m.id === id);
         open(

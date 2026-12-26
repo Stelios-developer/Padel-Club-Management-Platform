@@ -14,6 +14,7 @@ const icons = {
   check: '<path d="M5 12l4 4L19 6"/>',
   shield: '<path d="M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6zM8 12l3 3 5-5"/>',
   exit: '<path d="M9 4H4v16h5M9 12h12M16 7l5 5-5 5"/>',
+  gear: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
 };
 const icon = (name) =>

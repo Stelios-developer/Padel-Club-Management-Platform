@@ -7,9 +7,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import club.padel.common.clients.MemberClient;
-import club.padel.common.clients.Models.MemberView;
+import club.padel.common.clients.Models.*;
 import club.padel.common.events.OutboxRepository;
 import club.padel.common.idempotency.Idempotency;
+import club.padel.common.security.Actor;
 import java.time.*;
 import java.util.*;
 import org.junit.jupiter.api.*;
@@ -29,6 +30,7 @@ class SubscriptionApiTest {
   final UUID id = UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
   @Autowired MockMvc mvc;
   @Autowired SubscriptionRepository repository;
+  @Autowired PlanRepository plans;
   @Autowired OutboxRepository outbox;
   @Autowired tools.jackson.databind.json.JsonMapper mapper;
   @MockitoBean MemberClient members;
@@ -141,6 +143,95 @@ class SubscriptionApiTest {
         .andExpect(status().isOk());
     assertThat(activate(id, "MONTHLY", "2026-10-01")).isEqualTo(200);
     assertThat(repository.count()).isEqualTo(5);
+  }
+
+  ClubEvent cancel(UUID subscription, String query) throws Exception {
+    outbox.deleteAll();
+    mvc.perform(
+            delete("/api/subscriptions/" + subscription + query)
+                .with(
+                    jwt()
+                        .jwt(j -> j.subject("staff-1").claim("name", "Maria Desk"))
+                        .authorities(new SimpleGrantedAuthority("ROLE_STAFF"))))
+        .andExpect(status().isOk());
+    assertThat(outbox.count()).isEqualTo(1);
+    return mapper.readValue(outbox.findAll().getFirst().payload, ClubEvent.class);
+  }
+
+  UUID stored(String from, String to) {
+    return repository.save(
+            new Subscription(id, "MONTHLY", LocalDate.parse(from), LocalDate.parse(to), 4900))
+        .id;
+  }
+
+  @Test
+  void cancellingTellsTheBookingServiceWhichDatesLostTheirCoverAndWhoCancelled() throws Exception {
+    var event = cancel(stored("2026-10-01", "2026-10-31"), "");
+    assertThat(event.type()).isEqualTo("subscription.cancelled");
+    assertThat(event.ended().actor()).isEqualTo(new Actor("staff-1", "Maria Desk"));
+    assertThat(event.ended().uncovered())
+        .containsExactly(new DateRange(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31)));
+    // To change the plan, reception keeps the bookings.
+    assertThat(cancel(stored("2026-10-01", "2026-10-31"), "?keepBookings=true").ended()).isNull();
+  }
+
+  @Test
+  void datesThatAnotherSubscriptionCoversStayCovered() throws Exception {
+    // Possible only for subscriptions from before the overlap rule.
+    stored("2026-09-20", "2026-10-05");
+    stored("2026-10-10", "2026-10-12");
+    var event = cancel(stored("2026-10-01", "2026-10-31"), "");
+    assertThat(event.ended().uncovered())
+        .containsExactly(
+            new DateRange(LocalDate.of(2026, 10, 6), LocalDate.of(2026, 10, 9)),
+            new DateRange(LocalDate.of(2026, 10, 13), LocalDate.of(2026, 10, 31)));
+    stored("2026-10-01", "2026-12-31");
+    assertThat(cancel(stored("2026-10-06", "2026-10-09"), "").ended().uncovered()).isEmpty();
+  }
+
+  org.springframework.test.web.servlet.ResultActions price(String role, String plan, String cents)
+      throws Exception {
+    return mvc.perform(
+        patch("/api/subscriptions/plans/" + plan)
+            .with(jwt().authorities(new SimpleGrantedAuthority(role)))
+            .contentType("application/json")
+            .content("{\"priceCents\":" + cents + "}"));
+  }
+
+  @Test
+  void aNewPriceAppliesToNewSubscriptionsOnly() throws Exception {
+    assertThat(activate(id, "MONTHLY", "2026-10-01")).isEqualTo(200);
+    price("ROLE_MEMBER", "MONTHLY", "5500").andExpect(status().isForbidden());
+    price("ROLE_STAFF", "WEEKLY", "5500").andExpect(status().isNotFound());
+    for (var wrong : List.of("0", "-1", "1000001", "null"))
+      price("ROLE_STAFF", "MONTHLY", wrong).andExpect(status().isBadRequest());
+    try {
+      price("ROLE_STAFF", "MONTHLY", "5500")
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.priceCents").value(5500));
+      mvc.perform(get("/api/subscriptions/plans").with(jwt()))
+          .andExpect(jsonPath("$.length()").value(3))
+          .andExpect(jsonPath("$[2].code").value("ANNUAL"))
+          .andExpect(jsonPath("$[0].priceCents").value(5500))
+          .andExpect(jsonPath("$[0].name").value("Club Monthly"));
+      // Reception still looks at the old price: nothing is recorded.
+      mvc.perform(
+              post("/api/subscriptions")
+                  .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_STAFF")))
+                  .header("Idempotency-Key", UUID.randomUUID().toString())
+                  .contentType("application/json")
+                  .content(
+                      "{\"memberId\":\""
+                          + id
+                          + "\",\"plan\":\"MONTHLY\",\"startsOn\":\"2026-11-01\",\"priceCents\":4900}"))
+          .andExpect(status().isConflict());
+      assertThat(activate(id, "MONTHLY", "2026-11-01")).isEqualTo(200);
+      assertThat(repository.findByMemberIdOrderByEndsOnDesc(id))
+          .extracting(s -> s.paidCents)
+          .containsExactly(5500, 4900);
+    } finally {
+      price("ROLE_STAFF", "MONTHLY", "4900");
+    }
   }
 
   @Test

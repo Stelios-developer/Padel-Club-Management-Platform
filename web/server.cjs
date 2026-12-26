@@ -32,6 +32,7 @@ const publicAssets = new Set([
   "memberships/dialog.js",
   "games/dialog.js",
   "reception/dialog.js",
+  "settings/settings.js",
   "shell/events.js",
   "shell/events/actions.js",
   "shell/events/fields.js",

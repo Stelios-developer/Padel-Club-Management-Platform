@@ -20,6 +20,10 @@ const known = [
     existingSubscription,
   ],
   [
+    /^The price of this plan has changed\./,
+    () => "Η τιμή του προγράμματος άλλαξε. Έλεγξέ την και δοκίμασε ξανά.",
+  ],
+  [
     /^This member already has a subscription for these dates\.$/,
     () => "Το μέλος έχει ήδη συνδρομή για αυτές τις ημερομηνίες.",
   ],

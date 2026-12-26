@@ -23,9 +23,9 @@ class AvailabilityRequestTest {
   @Test
   void documentedDefaultsDoNotInventAnExplicitField() {
     assertThat(AvailabilityRequest.parse("Find a court on 2026-10-13", date))
-        .isEqualTo(new AvailabilityService.Search(date.toString(), "08:00", 90, 4, "ANY"));
+        .isEqualTo(new AvailabilityService.Search(date.toString(), null, 90, 4, "ANY"));
     assertThat(AvailabilityRequest.parse("Γήπεδο στις 2026-10-13", date))
-        .isEqualTo(new AvailabilityService.Search(date.toString(), "08:00", 90, 4, "ANY"));
+        .isEqualTo(new AvailabilityService.Search(date.toString(), null, 90, 4, "ANY"));
   }
 
   @Test
