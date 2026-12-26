@@ -117,7 +117,6 @@ class HoursApiTest {
                 .contentType("application/json")
                 .content("{\"opens\":\"08:00\"}"))
         .andExpect(status().isBadRequest());
-    mvc.perform(get("/api/courts/hours").with(jwt()))
-        .andExpect(jsonPath("$.opens").value("08:00"));
+    mvc.perform(get("/api/courts/hours").with(jwt())).andExpect(jsonPath("$.opens").value("08:00"));
   }
 }

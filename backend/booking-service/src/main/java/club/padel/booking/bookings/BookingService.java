@@ -150,12 +150,7 @@ public class BookingService {
     if (current != upcoming.size()) throw upcomingBookings(current);
     court.enabled = false;
     for (var booking : upcoming)
-      release(
-          booking,
-          owners.get(booking.memberId),
-          court,
-          "Κλείσιμο γηπέδου",
-          Actor.of(caller));
+      release(booking, owners.get(booking.memberId), court, "Κλείσιμο γηπέδου", Actor.of(caller));
   }
 
   /**

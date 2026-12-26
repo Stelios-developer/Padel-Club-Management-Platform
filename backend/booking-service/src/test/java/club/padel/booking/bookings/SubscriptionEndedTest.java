@@ -137,7 +137,9 @@ class SubscriptionEndedTest {
         changes.findAll().stream()
             .filter(c -> c.bookingId.equals(first.id()) && c.action.equals("BOOKING_CANCELLED"))
             .toList();
-    assertThat(change).singleElement().satisfies(c -> assertThat(c.actorName).isEqualTo("Reception"));
+    assertThat(change)
+        .singleElement()
+        .satisfies(c -> assertThat(c.actorName).isEqualTo("Reception"));
     assertThat(change.getFirst().reason).isEqualTo("Ακύρωση συνδρομής");
   }
 

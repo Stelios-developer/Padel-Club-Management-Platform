@@ -63,7 +63,9 @@ public class SubscriptionController {
   @Transactional
   public Plan price(@PathVariable String code, @Valid @RequestBody PlanPrice request) {
     var plan =
-        plans.findById(code).orElseThrow(() -> ApiException.missing("Subscription plan not found."));
+        plans
+            .findById(code)
+            .orElseThrow(() -> ApiException.missing("Subscription plan not found."));
     plan.priceCents = request.priceCents();
     return plan;
   }
@@ -169,7 +171,8 @@ public class SubscriptionController {
     var from = cancelled.startsOn;
     for (var other :
         repository.overlapping(cancelled.memberId, cancelled.startsOn, cancelled.endsOn)) {
-      if (other.startsOn.isAfter(from)) periods.add(new DateRange(from, other.startsOn.minusDays(1)));
+      if (other.startsOn.isAfter(from))
+        periods.add(new DateRange(from, other.startsOn.minusDays(1)));
       if (!other.endsOn.isBefore(from)) from = other.endsOn.plusDays(1);
     }
     if (!from.isAfter(cancelled.endsOn)) periods.add(new DateRange(from, cancelled.endsOn));

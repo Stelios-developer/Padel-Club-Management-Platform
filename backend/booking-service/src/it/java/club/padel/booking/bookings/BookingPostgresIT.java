@@ -452,12 +452,10 @@ class BookingPostgresIT {
             () -> {
               if (index > 0) service.subscriptionEnded(event);
               return mvc.perform(
-                      delete("/api/bookings/" + first)
-                          .with(jwt().jwt(j -> j.subject("player-0"))))
+                      delete("/api/bookings/" + first).with(jwt().jwt(j -> j.subject("player-0"))))
                   .andReturn();
             });
-    assertThat(
-            jdbc.queryForList("SELECT id FROM bookings WHERE status='CONFIRMED'", UUID.class))
+    assertThat(jdbc.queryForList("SELECT id FROM bookings WHERE status='CONFIRMED'", UUID.class))
         .containsExactly(kept);
     assertThat(
             jdbc.queryForObject(

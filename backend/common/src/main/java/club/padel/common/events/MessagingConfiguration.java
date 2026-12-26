@@ -19,7 +19,8 @@ public class MessagingConfiguration {
             .deadLetterRoutingKey("notifications")
             .build();
     var dlq = new Queue("padel.notifications.dead", true);
-    // Declared by every service, so that an event sent before the booking service starts waits here.
+    // Declared by every service, so that an event sent before the booking service starts waits
+    // here.
     var bookings =
         QueueBuilder.durable("padel.bookings")
             .deadLetterExchange("padel.dead")
