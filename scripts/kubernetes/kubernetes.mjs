@@ -193,6 +193,13 @@ async function up() {
     documents.filter((d) => !["Deployment", "StatefulSet"].includes(d.kind)),
   );
   await guard(true);
+  // This disposable cluster runs the end-to-end suite, which books many games with one member.
+  deployments
+    .find((d) => d.metadata.name === "booking-service")
+    .spec.template.spec.containers[0].env.push({
+      name: "BOOKING_MAX_UPCOMING",
+      value: "50",
+    });
   for (const stage of phases) {
     console.log("Deploying: " + stage.join(", "));
     await apply(deployments.filter((d) => stage.includes(d.metadata.name)));

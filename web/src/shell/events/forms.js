@@ -18,6 +18,7 @@ export function bindFormEvents({
   gameDialog,
   changeWeek,
   receptionDialog,
+  closeCourtDialog,
 }) {
   document.addEventListener("submit", async (event) => {
     if (event.target.id === "assistant-form") return;
@@ -150,13 +151,21 @@ export function bindFormEvents({
         toast("Η κράτηση ακυρώθηκε.");
       }
       if (formId === "court-form") {
-        await api("/api/courts/" + data.id, {
-          method: "PATCH",
-          body: {
-            enabled: data.enabled === "true",
-            hourlyPriceCents: Math.round(Number(data.price) * 100),
-          },
-        });
+        try {
+          await api("/api/courts/" + data.id, {
+            method: "PATCH",
+            body: {
+              enabled: data.enabled === "true",
+              hourlyPriceCents: Math.round(Number(data.price) * 100),
+              ...(data.cancelBookings ? { cancelBookings: true } : {}),
+            },
+          });
+        } catch (error) {
+          // Bookings on the court: ask once more, naming how many will be cancelled.
+          if (error.status !== 409 || epoch !== ui.actorEpoch) throw error;
+          closeCourtDialog(data, error.message);
+          return;
+        }
         close();
         await load();
         toast("Το γήπεδο ενημερώθηκε.");

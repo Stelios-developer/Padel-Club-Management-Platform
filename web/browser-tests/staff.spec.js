@@ -135,6 +135,71 @@ test("court settings update availability and price through the UI", async ({
   ).toBeDisabled();
 });
 
+test("closing a court with a booking asks before cancelling it", async ({
+  page,
+}) => {
+  await staff(page);
+  await page
+    .getByRole("navigation")
+    .getByRole("button", { name: "Γήπεδα", exact: true })
+    .click();
+  const court = page
+    .getByRole("article")
+    .filter({ hasText: "Court 01 · Panorama" });
+  const dialog = page.getByRole("dialog");
+  const close = async () => {
+    await court.getByRole("button", { name: "Ρυθμίσεις γηπέδου" }).click();
+    await dialog
+      .getByRole("combobox", { name: "Λειτουργία" })
+      .selectOption("false");
+    await dialog
+      .getByRole("button", { name: "Αποθήκευση", exact: true })
+      .click();
+    await expect(dialog).toContainText("Το γήπεδο έχει 1 επερχόμενη κράτηση.");
+  };
+  await close();
+  await dialog.getByRole("button", { name: "Να μείνει ανοιχτό" }).click();
+  await expect(dialog).not.toBeVisible();
+  await expect(court).toContainText("Ανοιχτό");
+  await close();
+  await dialog
+    .getByRole("button", { name: "Κλείσιμο και ακύρωση κρατήσεων" })
+    .click();
+  await expect(dialog).not.toBeVisible();
+  await expect(court).toContainText("Εκτός λειτουργίας");
+  await page
+    .getByRole("navigation")
+    .getByRole("button", { name: /^Κρατήσεις/ })
+    .click();
+  await expect(page.getByRole("main")).toContainText("Ακυρώθηκε");
+});
+
+test("a renewal starts after the paid period and the same dates are refused", async ({
+  page,
+}) => {
+  await staff(page);
+  await page
+    .getByRole("navigation")
+    .getByRole("button", { name: "Μέλη", exact: true })
+    .click();
+  await page
+    .getByRole("row")
+    .filter({ hasText: "Αλέξανδρος Παπαδόπουλος" })
+    .getByRole("button", { name: "Συνδρομές ↗" })
+    .click();
+  const dialog = page.getByRole("dialog");
+  const start = dialog.getByLabel("Έναρξη");
+  await expect(start).toHaveValue("2026-12-30");
+  await start.fill("2026-10-05");
+  await dialog.getByRole("button", { name: "Καταχώριση πληρωμής" }).click();
+  await expect(page.locator("body")).toContainText(
+    "Το μέλος έχει ήδη συνδρομή",
+  );
+  await start.fill("2026-12-30");
+  await dialog.getByRole("button", { name: "Καταχώριση πληρωμής" }).click();
+  await expect(dialog.locator(".subscription-history > div")).toHaveCount(2);
+});
+
 test("attendance corrections and access checks remain separate", async ({
   page,
 }) => {

@@ -81,5 +81,17 @@ export function createReceptionDialogs({
         `<p class="dialog-copy">${e(data.name)} · ${e(attendanceStatus[data.status])}</p><form id="attendance-form"><input name="bookingId" type="hidden" value="${e(data.id)}"><input name="memberId" type="hidden" value="${e(data.member)}"><input name="status" type="hidden" value="${e(data.status)}"><label>Αιτιολογία<input name="reason" required minlength="3" maxlength="240" value="${data.status === "PRESENT" ? "Προσέλευση στη reception" : "Δεν προσήλθε"}"></label><p class="fine-print">Η αλλαγή θα καταγραφεί με τον λογαριασμό σου και την ώρα. Για «Παρών» ελέγχονται ενεργό προφίλ και συνδρομή.</p><button type="submit" class="button primary">Αποθήκευση παρουσίας</button></form>`,
     );
   }
-  return { changeWeek, receptionDialog, moveBookingDialog, attendanceDialog };
+  function closeCourtDialog(data, message) {
+    open(
+      dialogHead("Κλείσιμο γηπέδου", "COURT SETTINGS") +
+        `<p class="dialog-copy">${e(message)}</p><form id="court-form"><input name="id" type="hidden" value="${e(data.id)}"><input name="price" type="hidden" value="${e(data.price)}"><input name="enabled" type="hidden" value="false"><input name="cancelBookings" type="hidden" value="true"><button class="button destructive" type="submit">Κλείσιμο και ακύρωση κρατήσεων</button><button class="button outline" type="button" data-action="close">Να μείνει ανοιχτό</button></form>`,
+    );
+  }
+  return {
+    closeCourtDialog,
+    changeWeek,
+    receptionDialog,
+    moveBookingDialog,
+    attendanceDialog,
+  };
 }

@@ -1205,25 +1205,34 @@ try {
       ).status,
       200,
     );
+    // The suite has no bookings on the last court, so closing it cancels nothing.
+    const spare = (await api(member, "/api/courts")).data.at(-1);
+    assert.notEqual(spare.id, court.id);
     assert.equal(
       (
-        await api(admin, `/api/courts/${court.id}`, "PATCH", {
+        await api(admin, `/api/courts/${spare.id}`, "PATCH", {
           enabled: false,
-          hourlyPriceCents: court.hourlyPriceCents,
+          hourlyPriceCents: spare.hourlyPriceCents,
         })
       ).status,
       200,
     );
     assert.equal(
-      (await api(member, "/api/bookings", "POST", bookingRequest("18:00")))
-        .status,
+      (
+        await api(
+          member,
+          "/api/bookings",
+          "POST",
+          bookingRequest("18:00", spare.id),
+        )
+      ).status,
       409,
     );
     assert.equal(
       (
-        await api(admin, `/api/courts/${court.id}`, "PATCH", {
+        await api(admin, `/api/courts/${spare.id}`, "PATCH", {
           enabled: true,
-          hourlyPriceCents: court.hourlyPriceCents,
+          hourlyPriceCents: spare.hourlyPriceCents,
         })
       ).status,
       200,

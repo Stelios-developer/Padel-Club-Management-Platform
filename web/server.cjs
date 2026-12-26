@@ -18,6 +18,7 @@ const publicAssets = new Set([
   "demo/demo-reception.js",
   "shared/utils.js",
   "server-access/idempotency.js",
+  "server-access/messages.js",
   "server-access/resources.js",
   "games/play.js",
   "reception/reception.js",

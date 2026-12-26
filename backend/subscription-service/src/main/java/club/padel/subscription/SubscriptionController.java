@@ -7,8 +7,10 @@ import club.padel.common.events.Events;
 import club.padel.common.idempotency.Idempotency;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
+import java.sql.SQLException;
 import java.time.*;
 import java.util.*;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
@@ -97,13 +99,33 @@ public class SubscriptionController {
             request.startsOn(),
             request.startsOn().plusMonths(plan.months()).minusDays(1),
             plan.priceCents());
-    repository.save(subscription);
+    var existing = repository.overlapping(member.id(), subscription.startsOn, subscription.endsOn);
+    if (!existing.isEmpty())
+      throw ApiException.conflict(
+          "This member already has a subscription from "
+              + existing.getFirst().startsOn
+              + " to "
+              + existing.getFirst().endsOn
+              + ". Choose dates outside it.");
+    // The database repeats the check, so that two receptionists cannot both pass it.
+    try {
+      repository.saveAndFlush(subscription);
+    } catch (DataIntegrityViolationException failure) {
+      throw translate(failure);
+    }
     events.emit(
         "subscription.activated",
         member,
         "Subscription activated",
         plan.name() + " valid through " + subscription.endsOn + ". Payment recorded at reception.");
     return subscription;
+  }
+
+  private static RuntimeException translate(DataIntegrityViolationException failure) {
+    for (Throwable cause = failure; cause != null; cause = cause.getCause())
+      if (cause instanceof SQLException sql && "23P01".equals(sql.getSQLState()))
+        return ApiException.conflict("This member already has a subscription for these dates.");
+    return failure;
   }
 
   @DeleteMapping("/{id}")

@@ -359,6 +359,73 @@ class BookingPostgresIT {
     assertThat(count("idempotency_requests")).isZero();
   }
 
+  @Test
+  void simultaneousBookingsOfOneMemberStopAtTheLimit() throws Exception {
+    for (int day = 1; day <= 6; day++)
+      insert(COURT, member("player-0").id(), START.plusSeconds(day * 86400L));
+    var results =
+        parallel(
+            4,
+            index ->
+                () ->
+                    create(
+                        "player-0",
+                        UUID.randomUUID().toString(),
+                        request(index % 2 == 0 ? COURT : OTHER, START.plusSeconds(index * 3600L))));
+    assertThat(results.stream().map(r -> r.getResponse().getStatus()).toList())
+        .containsExactlyInAnyOrder(200, 200, 409, 409);
+    assertThat(count("bookings")).isEqualTo(8);
+  }
+
+  @Test
+  void closingACourtWhilePlayersBookAndCancelLeavesNoUpcomingBookingOnIt() throws Exception {
+    UUID first = insert(COURT, member("player-0").id(), START);
+    insert(COURT, member("player-1").id(), START.plusSeconds(3600));
+    var close =
+        patch("/api/courts/" + COURT)
+            .with(
+                jwt()
+                    .authorities(
+                        new org.springframework.security.core.authority.SimpleGrantedAuthority(
+                            "ROLE_STAFF")))
+            .contentType("application/json")
+            .content("{\"enabled\":false,\"hourlyPriceCents\":2400,\"cancelBookings\":true}");
+    try {
+      var results =
+          parallel(
+              3,
+              index ->
+                  () ->
+                      switch (index) {
+                        case 0 -> mvc.perform(close).andReturn();
+                        case 1 ->
+                            mvc.perform(
+                                    delete("/api/bookings/" + first)
+                                        .with(jwt().jwt(j -> j.subject("player-0"))))
+                                .andReturn();
+                        default ->
+                            create(
+                                "player-2",
+                                UUID.randomUUID().toString(),
+                                request(COURT, START.plusSeconds(7200)));
+                      });
+      assertThat(results.get(1).getResponse().getStatus()).isEqualTo(200);
+      // A booking made in between is reported to reception instead of being cancelled unseen.
+      if (results.get(0).getResponse().getStatus() == 409)
+        assertThat(mvc.perform(close).andReturn().getResponse().getStatus()).isEqualTo(200);
+      assertThat(
+              jdbc.queryForObject(
+                  "SELECT count(*) FROM bookings WHERE court_id=? AND status='CONFIRMED'",
+                  Integer.class,
+                  COURT))
+          .isZero();
+      assertThat(jdbc.queryForObject("SELECT enabled FROM courts WHERE id=?", Boolean.class, COURT))
+          .isFalse();
+    } finally {
+      jdbc.update("UPDATE courts SET enabled=true WHERE id=?", COURT);
+    }
+  }
+
   UUID insert(UUID court, UUID member, Instant start) {
     UUID id = UUID.randomUUID();
     jdbc.update(

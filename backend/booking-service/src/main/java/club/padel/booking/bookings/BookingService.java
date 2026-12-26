@@ -1,5 +1,6 @@
 package club.padel.booking.bookings;
 
+import club.padel.booking.courts.Court;
 import club.padel.booking.courts.CourtRepository;
 import club.padel.booking.history.BookingAudit;
 import club.padel.booking.schedule.Booking;
@@ -15,6 +16,7 @@ import club.padel.common.errors.ApiException;
 import club.padel.common.events.Events;
 import club.padel.common.security.Caller;
 import java.time.*;
+import java.util.HashMap;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -35,6 +37,7 @@ public class BookingService {
   private final PlayerSchedule schedule;
   private final WaitlistService waitlist;
   private final BookingAudit audit;
+  private final UpcomingLimit limit;
 
   public BookingService(
       CourtRepository courts,
@@ -48,7 +51,8 @@ public class BookingService {
       PlayerRepository players,
       PlayerSchedule schedule,
       WaitlistService waitlist,
-      BookingAudit audit) {
+      BookingAudit audit,
+      UpcomingLimit limit) {
     this.courts = courts;
     this.bookings = bookings;
     this.members = members;
@@ -61,6 +65,7 @@ public class BookingService {
     this.schedule = schedule;
     this.waitlist = waitlist;
     this.audit = audit;
+    this.limit = limit;
   }
 
   @Transactional
@@ -74,6 +79,8 @@ public class BookingService {
         subscriptions.eligibility(member.id(), start.atZone(BookingRules.ZONE).toLocalDate());
     if (!eligibility.eligible())
       throw ApiException.conflict("An active subscription is required on the booking date.");
+    // Reception may still book beyond the limit, for example for a tournament.
+    if (!caller.staff()) limit.check(member.id());
     // The row lock serializes checks and inserts for this court, including across service replicas.
     var court = courts.lock(courtId).orElseThrow(() -> ApiException.missing("Court not found."));
     if (!court.enabled) throw ApiException.conflict("Court is unavailable.");
@@ -121,9 +128,40 @@ public class BookingService {
     if (!caller.staff() && !booking.startsAt.isAfter(clock.instant().plus(Duration.ofHours(2))))
       throw ApiException.conflict(
           "Member cancellations close 2 hours before play. Contact reception.");
+    release(booking, member, court, "");
+    waitlist.ready(court);
+  }
+
+  /** Takes a court out of use. Its upcoming bookings are cancelled only when staff asks for it. */
+  @Transactional
+  public void closeCourt(UUID courtId, boolean cancelBookings) {
+    var now = clock.instant();
+    // Bookings before the court, in the same order as cancelling and moving one.
+    var upcoming = bookings.lockUpcoming(courtId, now);
+    if (!upcoming.isEmpty() && !cancelBookings) throw upcomingBookings(upcoming.size());
+    var owners = new HashMap<UUID, MemberView>();
+    for (var booking : upcoming) owners.computeIfAbsent(booking.memberId, members::get);
+    var court = courts.lock(courtId).orElseThrow(() -> ApiException.missing("Court not found."));
+    // A booking may have been made or moved here while this request waited for the court.
+    var current = bookings.countByCourtIdAndStatusAndStartsAtAfter(courtId, "CONFIRMED", now);
+    if (current != upcoming.size()) throw upcomingBookings(current);
+    court.enabled = false;
+    for (var booking : upcoming)
+      release(booking, owners.get(booking.memberId), court, "Κλείσιμο γηπέδου");
+  }
+
+  private static ApiException upcomingBookings(long count) {
+    return ApiException.conflict(
+        "This court has "
+            + count
+            + " upcoming bookings. Closing it cancels them and notifies the players.");
+  }
+
+  /** Cancels a booking, frees every player and notifies them. Caller holds both locks. */
+  private void release(Booking booking, MemberView member, Court court, String reason) {
     var before = audit.snapshot(booking);
     booking.status = "CANCELLED";
-    for (var player : players.findByBookingIdOrderByPlayerName(id)) {
+    for (var player : players.findByBookingIdOrderByPlayerName(booking.id)) {
       if (!player.memberId.equals(booking.memberId)
           && List.of("PENDING", "ACCEPTED").contains(player.status))
         events.inApp(
@@ -135,8 +173,7 @@ public class BookingService {
     }
     bookings.flush();
     players.flush();
-    waitlist.ready(court);
-    audit.record(id, "BOOKING_CANCELLED", before, audit.snapshot(booking), "");
+    audit.record(booking.id, "BOOKING_CANCELLED", before, audit.snapshot(booking), reason);
     events.emit(
         "booking.cancelled",
         member,

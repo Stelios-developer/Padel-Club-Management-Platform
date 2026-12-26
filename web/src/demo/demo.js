@@ -16,7 +16,14 @@ import {
   receptionRequest,
   recordDemoChanges,
 } from "./demo-reception.js";
+import {
+  existingSubscription,
+  upcomingLimit,
+  upcomingOnCourt,
+} from "../server-access/messages.js";
 const key = "padel.demo.v1";
+// The same default as padel.bookings.max-upcoming in the booking service.
+const MAX_UPCOMING = 8;
 const ids = [
   "11111111-1111-1111-1111-111111111111",
   "22222222-2222-2222-2222-222222222222",
@@ -151,6 +158,12 @@ function emit(memberId, title, detail, status = "SENT") {
     createdAt: new Date().toISOString(),
   });
 }
+function release(booking) {
+  booking.status = "CANCELLED";
+  for (const r of store.roster.filter((r) => r.bookingId === booking.id))
+    r.status = "CANCELLED";
+  emit(booking.memberId, "Ακύρωση κράτησης", booking.courtName);
+}
 export async function demoRequest(path, { method = "GET", body } = {}) {
   const url = new URL(path, "http://demo"),
     p = url.pathname,
@@ -247,7 +260,21 @@ export async function demoRequest(path, { method = "GET", body } = {}) {
   } else if (p.startsWith("/api/courts/")) {
     if (!staff) fail("Απαιτείται διαχειριστής.");
     result = store.courts.find((c) => c.id === p.split("/")[3]);
-    Object.assign(result, body);
+    const { cancelBookings, ...settings } = body;
+    const upcoming = settings.enabled
+      ? []
+      : store.bookings.filter(
+          (b) =>
+            b.courtId === result.id &&
+            b.status === "CONFIRMED" &&
+            Date.parse(b.startsAt) > Date.now(),
+        );
+    if (upcoming.length && !cancelBookings)
+      throw Object.assign(new Error(upcomingOnCourt(upcoming.length)), {
+        status: 409,
+      });
+    Object.assign(result, settings);
+    for (const b of upcoming) release(b);
     notifyWaitlist(store, result.id, emit);
   } else if (p === "/api/subscriptions/plans") result = plans;
   else if (p.startsWith("/api/subscriptions/eligibility/"))
@@ -262,10 +289,20 @@ export async function demoRequest(path, { method = "GET", body } = {}) {
       const end = new Date(body.startsOn + "T12:00:00Z");
       end.setUTCMonth(end.getUTCMonth() + plan.months);
       end.setUTCDate(end.getUTCDate() - 1);
+      const endsOn = end.toISOString().slice(0, 10),
+        existing = store.subscriptions.find(
+          (s) =>
+            s.memberId === body.memberId &&
+            s.status === "ACTIVE" &&
+            s.startsOn <= endsOn &&
+            s.endsOn >= body.startsOn,
+        );
+      if (existing)
+        fail(existingSubscription(existing.startsOn, existing.endsOn));
       result = {
         id: crypto.randomUUID(),
         ...body,
-        endsOn: end.toISOString().slice(0, 10),
+        endsOn,
         paidCents: plan.priceCents,
         status: "ACTIVE",
       };
@@ -316,6 +353,16 @@ export async function demoRequest(path, { method = "GET", body } = {}) {
       if (!court?.enabled) fail("Το γήπεδο δεν είναι διαθέσιμο.");
       if (!eligible(member?.id, localDate(body.startsAt)).eligible)
         fail("Χρειάζεται ενεργή συνδρομή την ημέρα της κράτησης.");
+      if (
+        !staff &&
+        store.bookings.filter(
+          (b) =>
+            b.memberId === member.id &&
+            b.status === "CONFIRMED" &&
+            Date.parse(b.startsAt) > Date.now(),
+        ).length >= MAX_UPCOMING
+      )
+        fail(upcomingLimit(MAX_UPCOMING));
       const endsAt = new Date(
         Date.parse(body.startsAt) + body.durationMinutes * 60000,
       ).toISOString();
@@ -382,11 +429,8 @@ export async function demoRequest(path, { method = "GET", body } = {}) {
       if (!staff && Date.parse(result.startsAt) < Date.now() + 7200000)
         fail("Οι ακυρώσεις κλείνουν 2 ώρες πριν το παιχνίδι.");
       if (result.status !== "CANCELLED") {
-        result.status = "CANCELLED";
-        for (const r of store.roster.filter((r) => r.bookingId === result.id))
-          r.status = "CANCELLED";
+        release(result);
         notifyWaitlist(store, result.courtId, emit);
-        emit(result.memberId, "Ακύρωση κράτησης", result.courtName);
       }
     }
   } else if (p === "/api/notifications")
